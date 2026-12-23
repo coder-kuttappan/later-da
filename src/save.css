@@ -8,3 +8,4 @@
 .actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 18px; }
 .where { border-top: 2px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; overflow-wrap: anywhere; }
 @media (max-width: 860px) { .work { padding: 16px 12px; } .work h2 { font-size: 24px; } .actions .big { width: 100%; } .where { padding: 8px 12px; } }
+#how-to { padding-left: 1.3em; margin-top: 12px; display: grid; gap: 5px; } #how-to ::marker { font-weight: 800; }

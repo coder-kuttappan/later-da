@@ -1,0 +1,106 @@
+// The whole save, from stored page to files. Runs in the hidden page (offscreen.js) or on the save page.
+import { getArticle, putArticle, deleteArticle, allArticles, getSetting } from './db.js';
+import { extract } from './extract.js';
+import { collect } from './pictures.js';
+import { saveFiles } from './files.js';
+import { refreshPhoneCopy } from './phone.js';
+
+export async function currentFolder() { return { folder: await getSetting('folder'), folderId: await getSetting('folderId') }; }
+export async function canUse(folder) {
+    if (__TEST__ && await getSetting('lapsed')) return false;
+    return !!folder && await folder.queryPermission({ mode: 'readwrite' }) === 'granted';
+}
+
+// Saving the same article again updates its earlier record, so it can update its own file
+async function mergeEarlier(record) {
+    // Some sites give different articles the same official address. A different headline means a different article.
+    const plain = t => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+    const earlier = (await allArticles()).find(r => r.id !== record.id && r.article?.source === record.article.source && plain(r.article.title) === plain(record.article.title));
+    if (!earlier) return record;
+    // A much shorter copy usually means a paywall or a half-loaded page. Keep both.
+    if (record.article.length < earlier.article.length * .6) return Object.assign(record, { shorter: true });
+    const merged = { ...record, id: earlier.id, file: earlier.file, pictures: earlier.pictures, captured: earlier.captured };
+    merged.article.tags = earlier.article.tags;
+    await putArticle(merged); await deleteArticle(record.id);
+    return merged;
+}
+// Another save may have written this article already, so take the stored word on which file it's in
+async function catchUp(record) {
+    const stored = await getArticle(record.id);
+    if (stored) { record.file = stored.file; record.pictures = stored.pictures; }
+}
+
+async function writeOut(record, folder, folderId, urls) {
+    // One save at a time, however many are going on
+    return navigator.locks.request('article-files', async () => {
+        await catchUp(record);
+        const outcome = await saveFiles(record, folder, folderId, urls);
+        record.status = 'saved'; await putArticle(record);
+        return outcome;
+    });
+}
+
+// Each article is worked on by one save at a time, so nothing else mistakes it for one left behind
+export const processArticle = (id, onProgress) => navigator.locks.request(`article-${id}`, () => work(id, onProgress));
+
+async function work(id, onProgress) {
+    let record = await getArticle(id);
+    if (!record) return { state: 'missing' };
+    if (!record.article) {
+        record.article = extract(record.page);
+        if (!record.article) { await deleteArticle(id); return { state: 'none' }; }
+        await putArticle(record);
+        record = await mergeEarlier(record);
+    }
+    const { title, author, published, source, removals, engine } = record.article;
+    const result = { id: record.id, title, author, published, source, removed: removals.length, messy: engine === 'readability', shorter: !!record.shorter };
+    await catchUp(record);
+    // Until the file is written it counts as waiting, so closing Chrome early loses nothing
+    record.status = 'waiting'; await putArticle(record);
+
+    const { folder, folderId } = await currentFolder();
+    if (!folder) return { ...result, state: 'folder' };
+    if (!await canUse(folder)) return { ...result, state: 'allow', folder: folder.name };
+    try {
+        const pictures = await collect(record, onProgress);
+        const outcome = await writeOut(record, folder, folderId, pictures.got);
+        await refreshPhoneCopy(record.file.name).catch(e => console.warn('Phone copy failed', e));
+        const alsoSaved = await finishWaiting(record.id);
+        return { ...result, state: 'saved', outcome, name: record.file.name, alsoSaved, pictures: pictures.urls.length, got: pictures.got.length, blocked: pictures.blocked, failed: pictures.failed.length };
+    } catch (e) {
+        console.warn(e);
+        return { ...result, state: 'failed', folder: folder.name, gone: e.name === 'NotFoundError', message: e.message };
+    }
+}
+
+// Articles saved while the folder wasn't available
+export async function finishWaiting(except) {
+    const { folder, folderId } = await currentFolder();
+    if (!await canUse(folder)) return 0;
+    let count = 0;
+    for (const { id } of (await allArticles()).filter(r => r.status === 'waiting' && r.article && r.id !== except)) {
+        await navigator.locks.request(`article-${id}`, { ifAvailable: true }, async lock => {
+            const r = lock && await getArticle(id);
+            if (r?.status !== 'waiting') return;
+            const { got } = await collect(r);
+            await writeOut(r, folder, folderId, got);
+            await refreshPhoneCopy(r.file.name).catch(() => {});
+            count++;
+        }).catch(e => console.warn('Still waiting', id, e));
+    }
+    return count;
+}
+
+// The first version put every picture in one folder. Give those articles their own.
+export async function tidyOldPictures() {
+    const { folder, folderId } = await currentFolder();
+    for (const { id } of await allArticles()) {
+        await navigator.locks.request('article-files', async () => {
+            const r = await getArticle(id);
+            const flat = Object.values(r?.pictures || {}).some(p => /^images\/[^/]+$/.test(p));
+            if (!flat || r.status !== 'saved' || r.file?.folderId !== folderId) return;
+            await saveFiles(r, folder, folderId, Object.keys(r.pictures), { onlyIfPresent: true });
+            await putArticle(r);
+        }).catch(e => console.warn('Could not tidy', id, e));
+    }
+}

@@ -1,18 +1,22 @@
 {
   "name": "article-saver",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Save an article you're reading as a clean Markdown file you own.",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs --test && node --test --test-concurrency=4 tests/*.test.mjs"
+    "test": "node build.mjs --test && node --test --test-concurrency=4 tests/*.test.mjs",
+    "release": "node build.mjs --release"
   },
   "devDependencies": {
     "@mozilla/readability": "0.6.0",
     "defuddle": "0.19.13",
     "esbuild": "0.28.2",
+    "markdown-it": "14.3.3",
+    "markdown-it-footnote": "4.0.0",
+    "markdown-it-mark": "4.0.0",
     "playwright-core": "1.66.1",
     "turndown": "7.2.5",
     "turndown-plugin-gfm": "1.0.2"

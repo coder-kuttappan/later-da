@@ -9,6 +9,10 @@ const LANGS = new Set(('applescript asm awk bash bat c clojure cmake console cpp
 // Some Obsidian plugins run commands found in a note. An invisible space stops them recognising one in saved code.
 const defuse = code => code.replace(/<%/g, '<\u200b%');
 
+const pct = c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
+export const linkTo = path => path.replace(/[%\s()<>#?"\\]/g, pct); // a file in the folder
+export const remoteLink = src => src.replace(/[()\s<>]/g, pct);
+
 function service(pictures) {
     const td = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*', hr: '---' });
     td.use(gfm);
@@ -44,7 +48,7 @@ function service(pictures) {
             const saved = pictures[src];
             if (!saved && /^data:/i.test(src)) return '';
             const alt = (n.getAttribute('alt') || '').replace(/\s+/g, ' ').replace(/[\[\]|<>\\`$]/g, ' ').trim();
-            return `![${alt}](${saved || src.replace(/[()\s<>]/g, c => encodeURIComponent(c).replace('(', '%28').replace(')', '%29'))})`;
+            return `![${alt}](${saved ? linkTo(saved) : remoteLink(src)})`;
         },
     });
     td.addRule('link', {
@@ -54,7 +58,7 @@ function service(pictures) {
             const text = content.trim();
             if (!text) return '';
             if (!href || href.startsWith('#')) return content;
-            const url = href.replace(/[()\s<>]/g, c => ({ '(': '%28', ')': '%29', '<': '%3C', '>': '%3E' })[c] || '%20');
+            const url = remoteLink(href);
             if (/\n/.test(text)) return n.querySelector('img') ? content : `[${text.replace(/\s*\n\s*/g, ' ')}](${url})`;
             return `[${text}](${url})`;
         },
@@ -121,6 +125,8 @@ export function toMarkdown(record) {
 export function fileName(title) {
     let name = title.normalize('NFC').replace(/\s*[:|]\s+/g, ' - ').replace(/[\\/:*?"<>|#^\[\]\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, ' ')
         .replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '');
+    name = [...name].slice(0, 100).join('').trim();
+    if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(name)) name += ' article'; // Windows won't accept these
     while (new TextEncoder().encode(name).length > 180) name = [...name].slice(0, -1).join('').trim();
     return name || 'Untitled article';
 }

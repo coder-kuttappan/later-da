@@ -1,6 +1,8 @@
 // Downloads an article's pictures. The file type comes from the file itself, never from its address.
 import { getPicture, putPicture } from './db.js';
 
+// The hidden page can't ask Chrome this itself
+const canReach = origin => chrome.permissions ? chrome.permissions.contains({ origins: [origin] }) : chrome.runtime.sendMessage({ to: 'background', type: 'can-reach', origin });
 const MAX = 25 * 1024 * 1024;
 
 function typeOf(b) {
@@ -47,11 +49,20 @@ async function download(url) {
         if ((size += value.length) > MAX) { reader.cancel(); throw new Error('too big'); }
         parts.push(value);
     }
-    let bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    return check(new Uint8Array(await new Blob(parts).arrayBuffer()));
+}
+function check(bytes) {
     const type = typeOf(bytes);
     if (type === 'svg') bytes = cleanSvg(bytes);
     if (!type || !bytes) throw new Error('not a picture');
     return { bytes, type };
+}
+
+// Pictures the article's own page could fetch for us, because they're on the same site
+export async function keepFromPage(article, items) {
+    for (const { url, data } of items) {
+        try { await putPicture({ article, url, ...check(Uint8Array.from(atob(data), c => c.charCodeAt(0))) }); } catch { /* not a picture */ }
+    }
 }
 
 // Gets what it can. Returns the addresses it couldn't get, sorted by whether asking Chrome for access could help.
@@ -71,7 +82,7 @@ export async function collect(record, onProgress = () => {}) {
             } catch (e) {
                 // Chrome gives the same vague TypeError for "no access" and "no network"
                 const origin = url.startsWith('http') && `${new URL(url).origin}/*`;
-                const has = !origin || await chrome.permissions.contains({ origins: [origin] });
+                const has = !origin || await canReach(origin);
                 (e instanceof TypeError && !has ? blocked : failed).push(url);
             }
             onProgress(++done, urls.length);

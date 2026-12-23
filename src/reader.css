@@ -1,0 +1,30 @@
+:root { --text: 20px; }
+.page { max-width: 1000px; }
+.message { padding: 26px 22px 28px; } .message h2 { font-size: 28px; font-weight: 800; font-stretch: 108%; line-height: 1.15; } .message p { margin: 8px 0 18px; max-width: 60ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 2px solid var(--line); }
+.bar .choices button { min-height: 44px; } .choices span { font-weight: 400; margin-left: 2px; }
+#search { flex: 1 1 200px; min-width: 0; min-height: 48px; padding: 6px 12px; border: 2px solid var(--line); background: var(--paper); border-radius: 0; }
+#search::placeholder { color: var(--soft); opacity: 1; }
+.rows { list-style: none; padding: 0; } .rows li + li { border-top: 1px solid var(--soft); }
+.rows a { display: grid; gap: 2px; padding: 14px 18px; text-decoration: none; overflow-wrap: anywhere; } .rows a:hover { background: var(--hover); } .rows a:focus-visible { outline-offset: -4px; }
+.rows strong { font-size: 19px; line-height: 1.25; font-weight: 700; }
+#empty { border-top: 0; }
+.tools { position: sticky; top: 0; background: var(--panel); z-index: 2; justify-content: space-between; } .tools .text-btn { min-height: 44px; }
+.sizes { display: flex; border: 2px solid var(--line); background: var(--line); gap: 2px; } .sizes button { width: 48px; height: 42px; border: 0; background: var(--panel); font-weight: 800; line-height: 1; } .sizes button:last-child { font-size: 25px; } .sizes button:hover { background: var(--hover); } .sizes button:disabled { color: var(--soft); font-weight: 400; cursor: default; }
+.sheet { max-width: calc(var(--text) * 34); margin: 0 auto; padding: 36px 22px 56px; font-size: var(--text); line-height: 1.62; overflow-wrap: anywhere; }
+.title { font-size: 1.8em; font-weight: 800; font-stretch: 105%; line-height: 1.12; text-wrap: balance; }
+.sheet .soft { font-size: max(15px, .78em); } .by { margin: .5em 0 2em; }
+.remote { border: 2px solid var(--line); padding: 10px 14px; margin-bottom: 1.6em; font-size: max(15px, .8em); line-height: 1.4; }
+.text > * { margin-bottom: 1.05em; } .text h1, .text h2, .text h3, .text h4 { line-height: 1.22; font-weight: 800; margin: 1.6em 0 .5em; font-size: 1.12em; } .text h1, .text h2 { font-size: 1.35em; }
+.text ul, .text ol { padding-left: 1.35em; } .text li { margin-bottom: .4em; } .text li p { margin-bottom: .4em; }
+.text blockquote { border-left: 2px solid var(--soft); padding-left: 1em; } .text blockquote > * + * { margin-top: .8em; }
+.text img { display: block; max-width: 100%; height: auto; margin: 1.3em auto; background: #fff; } .text hr { border: 0; border-top: 2px solid var(--line); margin: 2em 0; }
+.text pre { overflow: auto; padding: 14px; border: 2px solid var(--line); background: var(--paper); font-size: .8em; line-height: 1.5; } .text code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88em; } .text pre code { font-size: 1em; }
+.wide { overflow-x: auto; } .text table { border-collapse: collapse; font-size: .86em; } .text td, .text th { border: 1px solid var(--soft); padding: 6px 10px; text-align: left; vertical-align: top; }
+mark { background: #ffd400; color: #151515; cursor: pointer; } mark a { color: inherit; }
+#done { margin-top: 2em; }
+.pen { position: absolute; z-index: 5; min-height: 46px; padding: 6px 16px; border: 3px solid #151515; background: #ffd400; color: #151515; font-weight: 800; }
+.toast { position: fixed; z-index: 6; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; background: #151515; color: #fff; border: 2px solid #ffd400; font-weight: 600; }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 10px 24px; border-top: 2px solid var(--line); padding-top: 16px; } .setting h3 { font-size: 18px; font-weight: 800; } .setting > :last-child { flex: none; }
+@media (max-width: 860px) { .sheet { padding: 24px 14px 40px; } .bar { padding: 10px 12px; } .setting { flex-direction: column; align-items: stretch; } .setting .big { width: 100%; } }

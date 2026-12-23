@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Saver</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="kit.css">
+    <link rel="stylesheet" href="reader.css">
+    <script src="kit.js"></script>
+</head>
+<body>
+<div class="page">
+    <header>
+        <h1>Article <span>Saver</span></h1>
+        <p>Your articles, without everything that was around them.</p>
+        <button class="theme-toggle" aria-label="Switch between light and dark">
+            <svg class="sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </header>
+
+    <main>
+        <section class="bench message hidden" id="message">
+            <h2 id="message-title"></h2><p id="message-text"></p><div class="actions" id="message-buttons"></div>
+        </section>
+
+        <section class="bench hidden" id="list">
+            <div class="bar">
+                <div class="choices" role="group" aria-label="Which articles">
+                    <button data-tab="unread" aria-pressed="true">To read <span></span></button>
+                    <button data-tab="read" aria-pressed="false">Read <span></span></button>
+                    <button data-tab="all" aria-pressed="false">Everything <span></span></button>
+                </div>
+                <input id="search" type="search" placeholder="Search titles, authors, sites" aria-label="Search">
+                <button class="text-btn" id="settings-button">Settings</button>
+            </div>
+            <ul class="rows" id="rows"></ul>
+            <div class="foot hidden" id="empty">
+                <div class="kuttappan">
+                    <img src="kuttappan.jpg" width="72" height="72" alt="Coder Kuttappan">
+                    <div class="bubble"><svg viewBox="0 0 13 18" aria-hidden="true"><path d="M13.5 1 L1 9 L13.5 17"/></svg><span id="remark" role="status"></span></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="bench hidden" id="article">
+            <div class="bar tools">
+                <button class="text-btn" id="back">Back to the list</button>
+                <span class="sizes"><button id="smaller" aria-label="Smaller text">A</button><button id="bigger" aria-label="Bigger text">A</button></span>
+                <button class="text-btn" id="share">Share as one file</button>
+            </div>
+            <article class="sheet">
+                <h2 class="title" id="title"></h2>
+                <p class="soft by" id="by"></p>
+                <p class="remote hidden" id="remote"><span id="remote-text"></span> <button class="text-btn" id="load-remote">Load pictures</button></p>
+                <div class="text" id="text"></div>
+                <button class="big main" id="done">Mark as read</button>
+            </article>
+        </section>
+    </main>
+    <button class="pen hidden" id="pen">Highlight</button>
+    <p class="toast hidden" id="toast" role="status"></p>
+
+    <p class="soft">Your files stay in your folder. <button class="text-btn" id="how">How do I know?</button></p>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+        <div class="proof">
+            <div class="proof-head"><h2 id="settings-title">Settings</h2><button class="big" data-close>Close</button></div>
+            <div class="setting"><div><h3>Articles folder</h3><p class="soft" id="set-folder"></p></div><button class="big" id="set-folder-button">Change folder</button></div>
+            <div class="setting"><div><h3>Pictures from every site</h3><p class="soft" id="pictures-now"></p></div><button class="big" id="set-pictures">Allow</button></div>
+            <div class="setting"><div><h3>Also save a copy for my phone</h3><p class="soft">One file per article, pictures inside. Pick a folder that reaches your phone, such as iCloud Drive, Google Drive or OneDrive.</p><p class="soft" id="phone-now"></p></div><span><button class="big hidden" id="allow-phone">Allow again</button> <button class="big" id="set-phone">Choose a folder</button></span></div>
+        </div>
+    </dialog>
+
+    <dialog id="proof" aria-labelledby="proof-title">
+        <div class="proof">
+            <div class="proof-head"><h2 id="proof-title">Where your article goes. Spoiler: your folder.</h2><button class="big" data-close>Close</button></div>
+            <div class="dare">
+                <h3>Don't trust me? Good. Try this.</h3>
+                <ol><li>Open an article, then turn off your Wi-Fi.</li><li>Press the button.</li><li>The words still save. Only pictures need the internet, because they have to come from somewhere.</li></ol>
+            </div>
+            <p class="soft">The extension reads a page only when you press its button. It keeps a copy inside Chrome on this computer, so it can finish a save later. If you allow pictures from every site, it uses that only to download the pictures in articles you save. There's no account, no AI and no visit counter. If your folder syncs to other devices or services, the saved files go there too.</p>
+        </div>
+    </dialog>
+    <footer><span>Built by <a href="https://coderkuttappan.com" target="_blank" rel="noopener">Coder Kuttappan</a></span></footer>
+</div>
+<script type="module" src="reader.js"></script>
+</body>
+</html>

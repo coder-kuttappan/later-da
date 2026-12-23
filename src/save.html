@@ -26,17 +26,24 @@
             <h2 id="title"></h2>
             <p class="soft" id="byline"></p>
             <p id="detail"></p>
+            <ol id="how-to" class="hidden">
+                <li>Press the button below. A window opens, usually in Documents.</li>
+                <li>Click <strong>New Folder</strong>, call it <strong>Saved Articles</strong> and select it. Any folder you like is fine, including one in Obsidian.</li>
+                <li>Click <strong>Allow</strong> when Chrome asks.</li>
+            </ol>
             <ul id="notes"></ul>
             <div class="actions">
                 <button class="big main hidden" id="choose">Choose a folder</button>
                 <button class="big main hidden" id="allow">Allow saving</button>
                 <button class="big main hidden" id="retry">Try again</button>
-                <button class="big hidden" id="pictures">Get the pictures</button>
-                <button class="text-btn hidden" id="pictures-all">Allow pictures from every site</button>
+                <button class="big main hidden" id="read">Read now</button>
+                <button class="big hidden" id="pictures-all">Allow pictures from every site</button>
+                <button class="text-btn hidden" id="pictures">Only from this article's sites</button>
+                <button class="text-btn hidden" id="skip">Skip</button>
             </div>
         </div>
-        <div class="where">
-            <span>Folder: <strong id="folder">none yet</strong></span>
+        <div class="where hidden" id="where">
+            <span>Folder: <strong id="folder"></strong></span>
             <button class="text-btn" id="change">Change folder</button>
         </div>
         <div class="foot">
@@ -44,7 +51,6 @@
                 <img src="kuttappan.jpg" width="72" height="72" alt="Coder Kuttappan">
                 <div class="bubble"><svg viewBox="0 0 13 18" aria-hidden="true"><path d="M13.5 1 L1 9 L13.5 17"/></svg><span id="remark"></span></div>
             </div>
-            <button class="big" id="close">Close this tab</button>
         </div>
     </main>
 
@@ -57,7 +63,7 @@
                 <h3>Don't trust me? Good. Try this.</h3>
                 <ol><li>Open an article, then turn off your Wi-Fi.</li><li>Press the button.</li><li>The words still save. Only pictures need the internet, because they have to come from somewhere.</li></ol>
             </div>
-            <p class="soft">The extension reads a page only when you press its button. It keeps a copy inside Chrome on this computer, so it can finish a save later. There's no account, no AI and no visit counter. If your folder syncs to other devices or services, the saved files go there too.</p>
+            <p class="soft">The extension reads a page only when you press its button. It keeps a copy inside Chrome on this computer, so it can finish a save later. If you allow pictures from every site, it uses that only to download the pictures in articles you save. There's no account, no AI and no visit counter. If your folder syncs to other devices or services, the saved files go there too.</p>
         </div>
     </dialog>
     <footer><span>Built by <a href="https://coderkuttappan.com" target="_blank" rel="noopener">Coder Kuttappan</a></span></footer>
