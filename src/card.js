@@ -41,16 +41,17 @@
         }
         const top = el('div', '', 'top'), row = el('div', '', 'row'), parts = [];
         const add = (label, act, cls) => { const b = el('button', label, cls); b.onclick = act; row.append(b); };
-        const heading = { saving: 'Saving...', saved: s.outcome === 'kept' ? 'Already saved' : 'Saved', folder: 'Almost saved', allow: 'One click needed', none: 'No article found', failed: 'That didn\'t save' }[s.state] || 'That didn\'t save';
+        const heading = { saving: 'Saving...', saved: s.outcome === 'kept' ? 'Already saved' : s.paywalled ? 'Saved part of it' : 'Saved', folder: 'Almost saved', allow: 'One click needed', none: 'No article found', failed: 'That didn\'t save' }[s.state] || 'That didn\'t save';
         const x = el('button', '×', 'x'); x.setAttribute('aria-label', 'Close'); x.onclick = close;
         top.append(el('strong', heading), x);
         if (s.title) parts.push(el('p', s.title, 'title'));
         if (s.state === 'saving') parts.push(el('p', s.all ? `Getting pictures: ${s.n} of ${s.all}` : 'Finding the article'));
         if (s.state === 'saved') {
             const said = [];
+            if (s.paywalled) said.push('This one is behind a paywall, so I saved only what you can see.');
             if (s.pictures) said.push(s.got === s.pictures ? count(s.got, 'picture', 'pictures') + ' saved.' : `${s.got} of ${count(s.pictures, 'picture', 'pictures')} saved.`);
             if (s.outcome === 'kept') said.push('Your highlights and edits are safe.');
-            else if (s.removed > 4) said.push(`${s.removed} bits of junk left behind.`);
+            else if (s.removed > 4 && !s.paywalled) said.push(`${s.removed} bits of junk left behind.`);
             if (s.outcome === 'taken') said.push(`Another file had that name, so this one is "${s.name}".`);
             if (s.shorter) said.push('This copy is much shorter than your earlier one, so I kept both.');
             if (s.messy) said.push('The page was a messy one, so have a quick look.');

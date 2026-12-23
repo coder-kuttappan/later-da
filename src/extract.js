@@ -94,7 +94,7 @@ export function extract(page) {
 
     let body = main?.body, engine = 'defuddle';
     if (other && (!body || !squash(body.textContent) || coverage(other, body) < .7)) { body = other; engine = 'readability'; }
-    if (!body || squash(body.textContent).length < 140) return null;
+    if (!body || squash(body.textContent).length < (page.paywalled ? 40 : 140)) return null;
 
     let removals = [];
     try { removals = runDefuddle(page.html, page.url, true).result.debug?.removals || []; } catch { /* only for the count */ }
@@ -113,6 +113,7 @@ export function extract(page) {
         author: line(meta.author || second?.byline).replace(/^by\s+/i, ''),
         published: day(meta.published || second?.publishedTime),
         source: cleanUrl(page.url, page.canonical),
+        paywalled: !!page.paywalled,
         content: body.innerHTML,
         length: squash(body.textContent).length,
     };

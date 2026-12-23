@@ -60,8 +60,8 @@ async function work(id, onProgress) {
         await catchUp(record);
         record.status = 'waiting'; await putArticle(record);
     });
-    const { title, author, published, source, removals, engine } = record.article;
-    const result = { id: record.id, title, author, published, source, removed: removals.length, messy: engine === 'readability', shorter: !!record.shorter };
+    const { title, author, published, source, removals, engine, paywalled } = record.article;
+    const result = { id: record.id, title, author, published, source, removed: removals.length, messy: engine === 'readability', paywalled, shorter: !!record.shorter };
 
     const { folder, folderId } = await currentFolder();
     if (!folder) return { ...result, state: 'folder' };

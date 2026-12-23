@@ -52,7 +52,7 @@ function drawList() {
     const found = items.filter(i => inTab(i, tab) && (!q || `${i.title} ${i.author} ${i.source}`.toLowerCase().includes(q)));
     $('rows').replaceChildren(...found.map(i => {
         const li = el('li'), a = el('a'); a.href = `#${encodeURIComponent(i.name)}`;
-        a.append(el('strong', i.title), el('span', [i.author, site(i.source), `${i.minutes} min`].filter(Boolean).join(' · '), 'soft'));
+        a.append(el('strong', i.title), el('span', [i.paywalled && 'Paywalled, part saved', i.author, site(i.source), `${i.minutes} min`].filter(Boolean).join(' · '), 'soft'));
         li.append(a); return li;
     }));
     const empty = q ? 'Nothing matches that.' : { unread: items.some(i => i.mine) ? 'Nothing left to read. Suspicious.' : 'Nothing here yet. Open an article and press the button. I\'ll keep it warm.', read: 'Nothing marked as read yet. No judgement.', all: 'This folder has no articles yet.' }[tab];

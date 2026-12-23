@@ -55,3 +55,14 @@ test('odd titles still give working picture links, and twins stay apart', async 
     assert.deepEqual([a.name, b.name], ['Twins.md', 'Twins 2.md']);
     assert.ok((await readFile(b.saver, b.name)).includes('(images/Twins%202/twins-1.png)'));
 });
+test('a paywalled article saves only what was visible, without the offer, and says so', async () => {
+    const { saver, name, text } = await press('/paywall'); const md = await readFile(saver, name);
+    assert.match(text, /Saved part of it/); assert.match(text, /behind a paywall/);
+    assert.ok(md.includes('paywalled: true') && md.includes('# Paid article\n\n> [!warning] Behind a paywall'), md);
+    assert.ok(md.includes(words(1)) && md.includes(words(2)) && md.includes('The author is a professor'), md);
+    assert.ok(!md.includes('only paragraph 3 says'), 'hidden subscriber text must never be saved');
+    assert.ok(!/Site Pro|Monthly|\$3|Subscribe|Exclusive|!\[/.test(md), md);
+});
+test('subscribers, and articles about paywalls, get no warning', async () => {
+    for (const [path, last] of [['/subscriber', 9], ['/about-paywalls', 8]]) { const { saver, name, text } = await press(path); const md = await readFile(saver, name); assert.match(text, /^Saved\n/, path); assert.ok(!md.includes('paywalled') && md.includes(words(last)), md); }
+});

@@ -30,12 +30,13 @@ const plainLinks = s => s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').repla
 // The details at the top of a file: this extension's kind, or the kind Readwise wrote
 export function readDetails(text, name = '') {
     const lines = text.split('\n').map(l => l.replace(/\r$/, ''));
-    const d = { title: '', author: '', published: '', source: '', captured: '' };
+    const d = { title: '', author: '', published: '', source: '', captured: '', paywalled: false };
     let start = 0;
     if (lines[0] === '---') {
         const end = lines.indexOf('---', 1);
         if (end > 0) {
             for (const l of lines.slice(1, end)) { const m = l.match(/^(title|author|published|source|captured):\s*(.+)$/); if (m) d[m[1]] = unquote(m[2]); }
+            d.paywalled = lines.slice(1, end).includes('paywalled: true');
             start = end + 1;
         }
     }
@@ -72,7 +73,7 @@ export function renderFile(text, name) {
     }
     for (const p of doc.querySelectorAll('blockquote > p:first-child')) {
         const t = p.firstChild, m = t?.nodeType === 3 && t.data.match(/^\[!([\w-]+)\]\s*/);
-        if (m) { t.data = t.data.slice(m[0].length); p.removeAttribute('data-from'); const b = doc.createElement('strong'); b.textContent = m[1][0].toUpperCase() + m[1].slice(1); p.prepend(b, t.data.trim() ? ': ' : ''); }
+        if (m) { t.data = t.data.slice(m[0].length); p.removeAttribute('data-from'); const b = doc.createElement('strong'); b.textContent = m[1][0].toUpperCase() + m[1].slice(1); p.prepend(b, t.data.trim() ? ': ' : ''); p.parentElement.className = 'callout'; }
     }
     return { details, body: doc.body };
 }

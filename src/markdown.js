@@ -119,7 +119,8 @@ export function toMarkdown(record) {
     const body = service(record.pictures || {}).turndown(a.content).replace(/[ \t]+\n/g, m => m.startsWith('  ') ? '  \n' : '\n').replace(/\n{3,}/g, '\n\n').trim();
     return ['---', `captured: ${record.captured}`, 'type: reading', `source: ${yaml(a.source)}`, `title: ${yaml(a.title)}`,
         ...(a.author ? [`author: ${yaml(a.author)}`] : []), ...(a.published ? [`published: ${a.published}`] : []),
-        `tags: [${(a.tags || []).map(yaml).join(', ')}]`, '---', '', `# ${a.title.replace(/([\\`*_\[\]<])/g, '\\$1')}`, '', body, ''].join('\n');
+        ...(a.paywalled ? ['paywalled: true'] : []), `tags: [${(a.tags || []).map(yaml).join(', ')}]`, '---', '', `# ${a.title.replace(/([\\`*_\[\]<])/g, '\\$1')}`, '',
+        ...(a.paywalled ? ['> [!warning] Behind a paywall', `> Only the part you could see was saved. [Open the original](${remoteLink(a.source)})`, ''] : []), body, ''].join('\n');
 }
 
 export function fileName(title) {

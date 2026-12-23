@@ -51,6 +51,7 @@ async function save() {
     status(r.outcome === 'kept' ? 'Already saved' : 'Saved', r.name);
     if (r.pictures) note(`${r.got} of ${r.pictures} ${r.pictures === 1 ? 'picture' : 'pictures'} saved.`);
     if (r.failed) note(`${r.failed} couldn't be downloaded, so the file links to ${r.failed === 1 ? 'it' : 'them'} instead.`);
+    if (r.paywalled) note('This article is behind a paywall, so only the part you could see was saved.');
     if (r.outcome === 'kept') note('You had highlighted or edited this file, so I left your version alone.');
     if (r.outcome === 'taken') note('A file with that name was already there, so I left it alone and used a new name.');
     if (r.alsoSaved) note(`Also saved ${r.alsoSaved} earlier ${r.alsoSaved === 1 ? 'article' : 'articles'} that had been waiting.`);

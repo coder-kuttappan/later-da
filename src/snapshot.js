@@ -36,12 +36,39 @@
         return null;
     }
 
+    // ---- Paywalls. Save only what the reader can see: never the hidden text, and not the subscription offer.
+    const seen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    // Publishers label paid articles for search engines. Subscribers get the label too, so it isn't proof on its own.
+    const labelledPaid = [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /"isAccessibleForFree"\s*:\s*"?false/i.test(s.textContent))
+        || !!document.querySelector('[itemprop="isAccessibleForFree"][content="false" i]');
+    const LOCKED = /(to (continue|keep) reading|(subscribe|sign in|log in|register|join)[^.]{0,30} to (read|continue|unlock)|already a (subscriber|member)\?|(for|exclusive to) (paid |paying )?(subscribers|members)( only)?\b|(subscriber|member)s?[- ](only|exclusive)|rest of this (article|story|post))/i;
+    const LOCKED_IF_PAID = /(read|get|unlock|access) (the )?(full|rest of|whole|entire|this) (article|story|post)/i;
+    const OFFER = /(subscri|sign ?in|log ?in|membership|free trial|[$€£₹]\s?\d|(per|a|\/) ?(month|year)|create (a|your) (free )?account)/i;
+    const longText = el => [...el.querySelectorAll('p')].filter(p => p.textContent.trim().length > 200).length;
+    function findOffers() {
+        const found = new Set();
+        for (const el of document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,div,span,strong,button,a,legend')) {
+            const text = el.textContent.trim();
+            if (text.length < 12 || text.length > 200 || !(LOCKED.test(text) || (labelledPaid && LOCKED_IF_PAID.test(text)))) continue;
+            if (el.closest('header, nav, footer, aside') || !seen(el)) continue;
+            let box = el;
+            while (box.parentElement && !/^(BODY|MAIN|ARTICLE)$/.test(box.parentElement.tagName) && box.parentElement.textContent.trim().length < 4000 && !longText(box.parentElement) && !box.parentElement.querySelector('h1')) box = box.parentElement;
+            if (OFFER.test(box.textContent)) found.add(box);
+        }
+        return [...found].filter(b => ![...found].some(o => o !== b && o.contains(b)));
+    }
+    const offers = findOffers();
+    const offerFrame = labelledPaid && [...document.querySelectorAll('iframe')].some(f => /piano\.io|tinypass|zephr|poool|paywall|checkout/i.test(f.src) && f.getBoundingClientRect().height > 150);
+    const hiddenText = labelledPaid ? [...document.querySelectorAll('article p, main p, [class*="article" i] p, [class*="paywall" i] p')].filter(p => !seen(p)).reduce((n, p) => n + p.textContent.trim().length, 0) : 0;
+    const paywalled = offers.length > 0 || offerFrame || hiddenText > 600;
+
     const live = document.documentElement;
     const copy = live.cloneNode(true);
     const liveAll = live.getElementsByTagName('*'), copyAll = copy.getElementsByTagName('*');
     const drop = [];
     for (let i = 0; i < liveAll.length; i++) {
         const a = liveAll[i], b = copyAll[i];
+        if (paywalled && (offers.includes(a) || (document.body.contains(a) && !/^(SCRIPT|STYLE|IMG|SOURCE|NOSCRIPT|TEMPLATE|BR)$/.test(a.tagName) && (getComputedStyle(a).display === 'none' || getComputedStyle(a).visibility === 'hidden')))) { drop.push(b); continue; }
         if (a.tagName === 'IMG') {
             const loaded = a.complete && a.naturalWidth > 2 && !isBlank(a.currentSrc) ? a.currentSrc : '';
             const sources = a.parentElement?.tagName === 'PICTURE' ? [...a.parentElement.querySelectorAll('source')] : [];
@@ -70,6 +97,7 @@
         url: location.href,
         canonical: document.querySelector('link[rel="canonical"]')?.href || '',
         title: document.title,
+        paywalled,
         html: '<!doctype html>' + copy.outerHTML,
     };
 })();
