@@ -1,7 +1,7 @@
 // The saved card going away by itself, and the reader's wide view
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { context, home, press } from './browser.mjs';
+import { context, home, press, useFolder, writeFile } from './browser.mjs';
 
 test('a plain Saved card goes away, but stays while pointed at', async () => {
     const { tab } = await press('/marks');
@@ -32,4 +32,16 @@ test('changing width or text size halfway down keeps your place', async () => {
         const now = await p.evaluate(i => Math.round(document.querySelectorAll('#text > *')[i].getBoundingClientRect().top), i);
         assert.ok(Math.abs(now - top) < 40, `${button}: the paragraph moved from ${top} to ${now}`);
     }
+});
+test('with five or more waiting, Kuttappan asks when', async () => {
+    await useFolder('nag'); const p = await context.newPage();
+    for (const n of [1, 2, 3, 4]) await writeFile(`Waiting ${n}.md`, `---\nsource: "https://example.com/${n}"\ncaptured: 2026-12-20\n---\n\n# Waiting ${n}\n\nText.\n`, 'nag');
+    await p.goto(home.replace('offscreen.html', 'reader.html')); await p.locator('#rows li').nth(3).waitFor();
+    assert.equal(await p.locator('#nag').isVisible(), false);
+    await writeFile('Waiting 5.md', '---\nsource: "https://example.com/5"\ncaptured: 2026-12-20\n---\n\n# Waiting 5\n\nText.\n', 'nag');
+    await p.reload(); await p.locator('#rows li').nth(4).waitFor();
+    assert.equal(await p.locator('#nag').innerText(), 'Like when, da?');
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/nag.png` });
+    await p.click('[data-tab=read]'); assert.equal(await p.locator('#nag').isVisible(), false);
+    await useFolder('one');
 });

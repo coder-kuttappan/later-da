@@ -16,7 +16,7 @@ await writeFile(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 // Every library that ends up in the code, with its licence
 const { metafile } = await build({ entryPoints: ['offscreen', 'reader', 'save', 'background'].map(f => `src/${f}.js`), bundle: true, write: false, outdir: 'x', metafile: true, format: 'esm', define: { __TEST__: 'false' } });
 const names = [...new Set(Object.values(metafile.outputs).flatMap(o => Object.entries(o.inputs)).filter(([, v]) => v.bytesInOutput).map(([p]) => p.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[0]).filter(Boolean))].sort();
-let text = 'Article Saver uses these open-source projects. Thank you.\n';
+let text = 'Later, da uses these open-source projects. Thank you.\n';
 for (const dir of names) {
     const p = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
     const file = (await readdir(dir)).find(f => /^licen[sc]e/i.test(f));

@@ -2,46 +2,51 @@
 
 ## Store listing
 
-**Title:** Article Saver (comes from the upload)
+**Title:** comes from the upload: "Later, da: Save articles to your computer to read later"
 
-**Summary:** comes from the upload: "Save the article you're reading as a web page or Markdown file, with its pictures, in a folder you choose."
+**Summary:** comes from the upload: "No account needed. Your articles and their pictures are saved as files you keep."
 
 **Category:** Tools (or the closest one offered)
 **Language:** English
 
 **Description:**
 
-Keeps the article. Loses everything around it.
+A read later extension that keeps the article and loses everything around it: adverts, pop-ups, menus.
 
-Press the button on any article. Article Saver leaves out the adverts, pop-ups and menus, and saves the rest as a normal file in a folder you choose. You own it, even if the website changes or disappears.
+WHY
+Because your computer can save text and HTML files. You shouldn't have to open yet another account just to keep an article on someone's cloud, which goes away someday if you don't pay your mortgage.
+Here each article is a file on your computer. Remove the extension and it's still there.
+
+HOW IT WORKS
+1. Press the button on an article.
+2. Choose a folder, the first time only.
+3. Press the button on a blank tab to read what you've saved.
 
 SAVE
-• One press. A small card says it's saved. Read now, or leave it and it goes away.
-• Save as a web page: one file, pictures inside, opens with a double-click.
-• Or save as Markdown, for Obsidian and notes apps, with pictures in a folder for each article.
-• You're asked once, and can change it in Settings.
+• As a web page (HTML): one file, pictures inside, opens with a double-click.
+• Or as Markdown, for Obsidian and notes apps, with a folder of pictures for each article.
+• Change your choice any time in Settings.
 • It never replaces a file you've edited or one it didn't make.
 
 READ
-• Press the button on a blank tab and your articles open in a clean reader.
-• A To read list, search, dark mode, and text that goes properly large.
-• Select text to highlight it, or double-click a paragraph and drag the ends. Highlights are saved inside your own file.
-• Delete a paragraph or a box you don't want. Undo, or bring it back later.
-• A wide view in the reader, and a properly dark mode.
-
-TAKE IT WITH YOU
-• Turn an article into one file with the pictures inside, to send to someone or read elsewhere.
-• With Markdown, it can also save that kind of copy automatically into a folder that reaches your phone.
+• A clean reader with a To read list and search.
+• Bigger text, a wide view and a properly dark mode.
+• Highlight a few words or a whole paragraph. Highlights are saved in your own file.
+• Delete a box or paragraph you don't want, and bring it back if you change your mind.
 
 PRIVATE
-• No account, no AI, no adverts and no tracking.
+• No account, no AI, no adverts, no tracking.
 • It reads a page only when you press the button.
-• Articles go to your own folder, not to us. We have no server to send them to.
+• We have no server to send your articles to.
 
 GOOD TO KNOW
+• It works offline once an article and its pictures are saved.
+• It saves only what you can see, so a paywalled article may be partial. It tells you when it spots one.
+• You can't save from a phone. You can read your files there if your folder syncs to it.
 • Chrome may ask you to allow your folder again, for example after a restart. That's one click.
-• Picture access is optional. Chrome describes it as "read and change all your data on all websites". It's used only to download the pictures in articles you save.
-• Some pages are messy. If something looks wrong, have a look at the file before you rely on it.
+• Picture access is optional. Chrome calls it "read and change all your data on all websites". It's used only to download pictures in articles you save.
+• Some pages are messy, so check anything you'd hate to lose.
+• It's free.
 
 Built by Coder Kuttappan.
 

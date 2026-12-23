@@ -6,7 +6,7 @@
     --yellow: #ffd400; --name: #b01d17; --dots: rgba(21,21,21,.13); --soft: #5a564e; --hover: #efede4;
     --on-ink: #ffd400; --focus: #1d4ed8; color-scheme: light;
 }
-/* Article Saver goes darker than the kit: near black, not warm charcoal. Lines are lighter so edges still show. */
+/* This app goes darker than the kit: near black, not warm charcoal. Lines are lighter so edges still show. */
 html.dark {
     --edge: #2a0b08; --paper: #121212; --panel: #050505; --ink: #e6e2d9; --line: #45413b;
     --yellow: #e2b400; --name: #8a130e; --dots: rgba(21,21,21,.08); --soft: #a7a197; --hover: #1d1c1a;

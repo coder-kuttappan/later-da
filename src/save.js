@@ -26,8 +26,8 @@ async function offerPictures() {
 function finish() {
     welcoming = false; $('notes').replaceChildren();
     if (id) return save();
-    status('You\'re ready', 'Open any article and press the Article Saver button. Press it on a blank tab to read what you\'ve saved.');
-    note('Can\'t see the button? Click the puzzle piece next to Chrome\'s address bar, then the pin beside Article Saver.');
+    status('You\'re ready', 'Open any article and press the Later, da button. Press it on a blank tab to read what you\'ve saved.');
+    note('Can\'t see the button? Click the puzzle piece next to Chrome\'s address bar, then the pin beside Later, da.');
     buttons('read'); $('read').textContent = 'Open my reader'; say('Go on, find something worth keeping.');
 }
 

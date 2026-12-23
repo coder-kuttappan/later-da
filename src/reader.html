@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Article Saver</title>
+    <title>Later, da</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="kit.css">
     <link rel="stylesheet" href="reader.css">
@@ -12,7 +12,7 @@
 <body>
 <div class="page">
     <header>
-        <h1>Article <span>Saver</span></h1>
+        <h1>Later, <span>da</span></h1>
         <p>Your articles, without everything that was around them.</p>
         <button class="theme-toggle" aria-label="Switch between light and dark">
             <svg class="sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
@@ -34,6 +34,12 @@
                 </div>
                 <input id="search" type="search" placeholder="Search titles, authors, sites" aria-label="Search">
                 <button class="text-btn" id="settings-button">Settings</button>
+            </div>
+            <div class="foot nag hidden" id="nag">
+                <div class="kuttappan">
+                    <img src="kuttappan.jpg" width="72" height="72" alt="Coder Kuttappan">
+                    <div class="bubble"><svg viewBox="0 0 13 18" aria-hidden="true"><path d="M13.5 1 L1 9 L13.5 17"/></svg><span>Like when, da?</span></div>
+                </div>
             </div>
             <ul class="rows" id="rows"></ul>
             <div class="foot hidden" id="empty">

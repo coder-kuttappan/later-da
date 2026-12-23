@@ -62,6 +62,8 @@ function drawList() {
         a.append(el('strong', i.title), el('span', [i.paywalled && 'Paywalled, part saved', i.author, site(i.source), `${i.minutes} min`].filter(Boolean).join(' · '), 'soft'));
         li.append(a); return li;
     }));
+    // Five or more waiting, and he has a question
+    show('nag', tab === 'unread' && !q && found.length >= 5);
     const empty = q ? 'Nothing matches that.' : { unread: items.some(i => i.mine) ? 'Nothing left to read. Suspicious.' : 'Nothing here yet. Open an article and press the button. I\'ll keep it warm.', read: 'Nothing marked as read yet. No judgement.', all: 'This folder has no articles yet.' }[tab];
     show('empty', !found.length); if (!found.length) $('remark').textContent = empty;
 }
@@ -78,7 +80,7 @@ async function openArticle(name) {
 async function draw() {
     urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
     const { details: d, body } = renderFile(open.text, open.name);
-    open.details = d; document.title = `${d.title} - Article Saver`;
+    open.details = d; document.title = `${d.title} - Later, da`;
     $('title').textContent = d.title;
     const by = [d.author, d.published].filter(Boolean).map(t => document.createTextNode(`${t} · `));
     const link = el('a', site(d.source)); if (/^https?:/i.test(d.source)) { link.href = d.source; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
@@ -162,7 +164,7 @@ async function change(make, refusal, after) {
         const next = make(open.text);
         if (!next) return toast(refusal);
         const written = await writeArticle(folder, open.name, open, next);
-        if (!written) return toast('This web page was changed outside Article Saver, so I left it alone.');
+        if (!written) return toast('This web page was changed outside Later, da, so I left it alone.');
         Object.assign(open, written);
         await after?.(); await draw(); scrollTo(0, keep);
         done = true;
@@ -372,7 +374,7 @@ async function route() {
     const name = decodeURIComponent(location.hash.slice(1));
     if (name) return openArticle(name);
     await loadList();
-    show('message', false); show('article', false); show('list'); document.title = 'Article Saver'; drawList(); scrollTo(0, 0);
+    show('message', false); show('article', false); show('list'); document.title = 'Later, da'; drawList(); scrollTo(0, 0);
 }
 async function start() {
     ({ folder, folderId } = await currentFolder());

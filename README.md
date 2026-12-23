@@ -1,4 +1,4 @@
-# Article Saver
+# Later, da
 
 A Chrome extension that saves the article you're reading as a web page or Markdown file, with its pictures, in a folder you choose. No account, no AI.
 
