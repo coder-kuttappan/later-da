@@ -1,5 +1,5 @@
 // The whole save, from stored page to files. Runs in the hidden page (offscreen.js) or on the save page.
-import { getArticle, putArticle, deleteArticle, allArticles, getSetting, getPage, putPage, slimDown, getFormat } from './db.js';
+import { getArticle, putArticle, deleteArticle, allArticles, getSetting, getPage, deletePage, slimDown, getFormat } from './db.js';
 import { extract } from './extract.js';
 import { collect } from './pictures.js';
 import { saveFiles } from './files.js';
@@ -21,7 +21,7 @@ async function mergeEarlier(record) {
     if (record.article.length < earlier.article.length * .6) return Object.assign(record, { shorter: true });
     const merged = { ...record, id: earlier.id, file: earlier.file, pictures: earlier.pictures, captured: earlier.captured };
     merged.article.tags = earlier.article.tags;
-    await putPage(earlier.id, await getPage(record.id)); await deleteArticle(record.id);
+    await deleteArticle(record.id);
     return merged;
 }
 // Another save may have written this article already, so take the stored word on which file it's in
@@ -60,6 +60,7 @@ async function work(id, onProgress) {
         await catchUp(record);
         record.status = 'waiting'; await putArticle(record);
     });
+    await deletePage(record.id);
     const { title, author, published, source, removals, engine, paywalled } = record.article;
     const result = { id: record.id, title, author, published, source, removed: removals.length, messy: engine === 'readability', paywalled, shorter: !!record.shorter };
 

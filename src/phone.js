@@ -1,7 +1,7 @@
 // One file per article, with the pictures inside, for phones and for sending to people.
 import { getSetting, putSetting, changeSetting } from './db.js';
-import { readArticle, isPage, write } from './files.js';
-import { buildPage, dataUrl } from './webpage.js';
+import { readArticle, readText, isPage, write } from './files.js';
+import { buildPage, dataUrl, replaceableCopy } from './webpage.js';
 import { renderFile, localPicture } from './render.js';
 
 export async function onePage(folder, name) {
@@ -14,15 +14,23 @@ export async function onePage(folder, name) {
     }
     return buildPage(article.text, name, pictures, { keep: false });
 }
+// The article's own name, unless someone else's file has it
+async function copyName(phone, base) {
+    for (let n = 0; ; n++) {
+        const name = `${base}${n ? ` - phone copy${n > 1 ? ` ${n}` : ''}` : ''}.html`, there = await readText(phone, name);
+        if (there === null || await replaceableCopy(there)) return name;
+    }
+}
 // Keeps the phone copy in step with the article, when that option is on
 export async function refreshPhoneCopy(name) {
     const phone = await getSetting('phoneFolder'), folder = await getSetting('folder');
-    if (!phone || !name) return false;
+    // Copies never go among the articles themselves
+    if (!phone || !name || (folder && await phone.isSameEntry(folder))) return false;
     if (await phone.queryPermission({ mode: 'readwrite' }) !== 'granted') {
         await changeSetting('phoneMissed', list => [...new Set([...(list || []), name])]);
         return false;
     }
-    await write(phone, name.replace(/\.md$/, '.html'), await onePage(folder, name));
+    await write(phone, await copyName(phone, name.replace(/\.(md|html)$/i, '')), await onePage(folder, name));
     return true;
 }
 // Copies that were missed while Chrome wanted the folder allowed again

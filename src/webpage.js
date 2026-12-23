@@ -28,7 +28,7 @@ export async function buildPage(markdown, name, pictures, { keep = true } = {}) 
     body.querySelectorAll('[data-from]').forEach(e => { e.removeAttribute('data-from'); e.removeAttribute('data-to'); });
     const site = /^https?:/i.test(d.source) ? `<a href="${esc(d.source)}">${esc(new URL(d.source).hostname.replace(/^www\./, ''))}</a>` : '';
     const { title, author, published, source, captured, paywalled } = d;
-    const details = keep ? `\n<meta name="article-saver" content="${esc(JSON.stringify({ title, author, published, source, captured, paywalled, size: markdown.length }))}">\n${SEAL}` : '';
+    const details = (keep ? `\n<meta name="article-saver" content="${esc(JSON.stringify({ title, author, published, source, captured, paywalled, size: markdown.length }))}">` : '') + `\n${SEAL}`;
     // Every "<" is written as \u003c, so nothing in an article can close the block early
     const inside = keep ? `\n<script type="application/json" id="article-source">${JSON.stringify(markdown).replace(/</g, '\\u003c')}</script>` : '';
     const html = `<!DOCTYPE html>
@@ -37,7 +37,7 @@ export async function buildPage(markdown, name, pictures, { keep = true } = {}) 
 <meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title><style>${CSS}</style></head>
 <body><main><h1>${esc(d.title)}</h1><p class="by">${[esc(d.author), esc(d.published), site].filter(Boolean).join(' · ')}</p>
 ${body.innerHTML}</main>${inside}</body></html>`;
-    return keep ? html.replace(SEAL, SEAL.replace('""', `"${await sha(html)}"`)) : html;
+    return html.replace(SEAL, SEAL.replace('""', `"${await sha(html)}"`));
 }
 // The Markdown and pictures inside one of our pages, or null for any other page
 export function readPage(html) {
@@ -52,6 +52,13 @@ export function readPage(html) {
 export async function untouched(html) {
     const seal = html.match(/<meta name="article-saver-seal" content="([0-9a-f]{64})">/);
     return !!seal && await sha(html.replace(seal[0], SEAL)) === seal[1];
+}
+// A one-file copy we may write over: ours and unchanged, and not an article. Copies from before they were sealed count too.
+export async function replaceableCopy(html) {
+    const head = html.slice(0, html.indexOf('<style>') + 1);
+    if (head.includes('<meta name="article-saver"')) return false;
+    if (head.includes('<meta name="article-saver-seal"')) return untouched(html);
+    return head.startsWith('<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport"') && head.includes("content=\"default-src 'none'; img-src data:;");
 }
 // What the reading list needs, from just the start of the file
 export function pageDetails(start) {

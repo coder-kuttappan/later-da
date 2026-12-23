@@ -159,6 +159,8 @@ async function change(make, refusal, after) {
     hidePen();
     const keep = scrollY; let done = false;
     await navigator.locks.request('article-files', async () => {
+        // Another tab may have deleted or brought back something since this one last looked
+        open.removed = await getSetting(removedKey()) || [];
         const now = await readArticle(folder, open.name);
         if (now?.raw !== open.raw) { if (!now) return toast('That file has gone from the folder.'); Object.assign(open, now); await draw(); scrollTo(0, keep); return toast('This file was changed somewhere else, so I\'ve loaded the new version. Try again.'); }
         const next = make(open.text);

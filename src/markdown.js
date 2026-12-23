@@ -9,6 +9,11 @@ const LANGS = new Set(('applescript asm awk bash bat c clojure cmake console cpp
 // Some Obsidian plugins run commands found in a note. An invisible space stops them recognising one in saved code.
 const defuse = code => code.replace(/<%/g, '<\u200b%');
 
+// A formula goes into the note as it is, and the page wrote it. So it's kept to one line, with nothing that could
+// end the maths early or start a code block, a template, a picture or a tag.
+const safeTex = tex => tex.replace(/(?<!\\)%.*$/gm, '').replace(/\s+/g, ' ').replace(/`/g, "'").replace(/~{3,}/g, '~')
+    .replace(/\\*\$/g, '\\$').replace(/</g, '\\lt{}').replace(/!\[/g, '! [').trim();
+
 const pct = c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
 export const linkTo = path => path.replace(/[%\s()<>#?"\\]/g, pct); // a file in the folder
 export const remoteLink = src => src.replace(/[()\s<>]/g, pct);
@@ -68,7 +73,7 @@ function service(pictures) {
     td.addRule('math', {
         filter: n => n.nodeName === 'SPAN' && n.hasAttribute('data-latex'),
         replacement: (_, n) => {
-            const tex = n.getAttribute('data-latex');
+            const tex = safeTex(n.getAttribute('data-latex'));
             return tex ? (n.hasAttribute('data-block') ? `\n\n$$\n${tex}\n$$\n\n` : `$${tex}$`) : td.escape(n.textContent);
         },
     });
@@ -112,14 +117,14 @@ function service(pictures) {
     return td;
 }
 
-const yaml = s => JSON.stringify(String(s)); // a double-quoted YAML string is written like a JSON one
+const yaml = s => JSON.stringify(defuse(String(s))); // a double-quoted YAML string is written like a JSON one
 
 export function toMarkdown(record) {
     const a = record.article;
     const body = service(record.pictures || {}).turndown(a.content).replace(/[ \t]+\n/g, m => m.startsWith('  ') ? '  \n' : '\n').replace(/\n{3,}/g, '\n\n').trim();
     return ['---', `captured: ${record.captured}`, 'type: reading', `source: ${yaml(a.source)}`, `title: ${yaml(a.title)}`,
         ...(a.author ? [`author: ${yaml(a.author)}`] : []), ...(a.published ? [`published: ${a.published}`] : []),
-        ...(a.paywalled ? ['paywalled: true'] : []), `tags: [${(a.tags || []).map(yaml).join(', ')}]`, '---', '', `# ${a.title.replace(/([\\`*_\[\]<])/g, '\\$1')}`, '',
+        ...(a.paywalled ? ['paywalled: true'] : []), `tags: [${(a.tags || []).map(yaml).join(', ')}]`, '---', '', `# ${defuse(a.title).replace(/([\\`*_\[\]<])/g, '\\$1')}`, '',
         ...(a.paywalled ? ['> [!warning] Behind a paywall', `> Only the part you could see was saved. [Open the original](${remoteLink(a.source)})`, ''] : []), body, ''].join('\n');
 }
 

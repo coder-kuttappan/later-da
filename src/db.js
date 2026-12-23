@@ -24,12 +24,23 @@ export const putArticle = a => run('articles', 'readwrite', s => s.put(a));
 // The copy of the page is big, so it's kept apart from the article and only read when needed
 export const putPage = (id, page) => run('pictures', 'readwrite', s => s.put({ article: id, url: '#page', page }));
 export const getPage = async id => (await run('pictures', 'readonly', s => s.get([id, '#page'])))?.page;
+export const deletePage = id => run('pictures', 'readwrite', s => s.delete([id, '#page']));
 export async function deleteArticle(id) {
     await run('pictures', 'readwrite', s => s.delete(IDBKeyRange.bound([id], [id, []])));
     await run('articles', 'readwrite', s => s.delete(id));
 }
+// Earlier versions kept every page for good
+async function dropPages() {
+    if (await getSetting('pagesDropped')) return;
+    for (const a of await allArticles()) if (a.article) await deletePage(a.id);
+    await putSetting('pagesDropped', true);
+}
 // The first version kept the page inside the article
 export async function slimDown() {
+    await moveOut();
+    await dropPages();
+}
+async function moveOut() {
     if (await getSetting('slim')) return;
     for (const id of await run('articles', 'readonly', s => s.getAllKeys())) {
         const { page, ...rest } = await getArticle(id) || {};
