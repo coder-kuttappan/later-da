@@ -81,9 +81,18 @@ async function work(id, onProgress) {
 
 // Articles saved while the folder wasn't available
 export async function finishWaiting(except) {
-    const { folder, folderId } = await currentFolder();
-    if (!await canUse(folder)) return 0;
     let count = 0;
+    // Pressed, but Chrome closed before the article was taken out of its page. Finish it now: the article isn't lost, and the page copy goes.
+    // A recent one is left to the press that's still working on it.
+    for (const { id } of (await allArticles()).filter(r => r.status === 'new' && !r.article && r.id !== except && Date.now() - (r.savedAt || 0) > 30000)) {
+        await navigator.locks.request(`article-${id}`, { ifAvailable: true }, async lock => {
+            const r = lock && await getArticle(id);
+            if (r?.status !== 'new' || r.article || !await getPage(id)) return;
+            if ((await work(id)).state === 'saved') count++;
+        }).catch(e => console.warn('Could not finish', id, e));
+    }
+    const { folder, folderId } = await currentFolder();
+    if (!await canUse(folder)) return count;
     for (const { id } of (await allArticles()).filter(r => r.status === 'waiting' && r.article && r.id !== except)) {
         await navigator.locks.request(`article-${id}`, { ifAvailable: true }, async lock => {
             const r = lock && await getArticle(id);
