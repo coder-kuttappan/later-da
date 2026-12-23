@@ -18,13 +18,16 @@
         button.x { min-width: 32px; min-height: 32px; padding: 0; border: 0; font-size: 22px; line-height: 1; margin: -5px -7px 0 0; }
         button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
         @media (prefers-color-scheme: dark) {
-            .card { background: #272522; color: #f3efe6; border-color: #000; border-left-color: #e2b400; outline-color: rgba(255,255,255,.35); }
-            button { background: #34302b; color: #f3efe6; border-color: #000; } button.link, button.x { background: none; } button.main { background: #151515; color: #ffd400; } button:hover { background: #4a453e; }
+            .card { background: #0b0b0b; color: #e6e2d9; border-color: #45413b; border-left-color: #e2b400; outline-color: rgba(255,255,255,.35); }
+            button { background: #1d1c1a; color: #e6e2d9; border-color: #45413b; } button.link, button.x { background: none; } button.main { background: #151515; color: #ffd400; } button:hover { background: #33302b; }
         }
         @media (prefers-reduced-motion: no-preference) { .card.new { animation: in .25s cubic-bezier(.16,1,.3,1); } @keyframes in { from { transform: translateX(30px); opacity: 0; } } }
         @media print { .card { display: none; } }`;
     const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-    const close = () => { host?.remove(); host = null; };
+    let fade, hovered = false;
+    const close = () => { clearTimeout(fade); host?.remove(); host = null; hovered = false; };
+    // Counts down only while nobody is pointing at the card or using it from the keyboard
+    const countdown = () => { clearTimeout(fade); if (box?.dataset.fades && !hovered && !box.matches(':focus-within')) fade = setTimeout(close, 8000); };
     const open = (where, id) => () => { chrome.runtime.sendMessage({ to: 'background', type: 'open', where, id }); close(); };
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -37,6 +40,8 @@
             const root = host.attachShadow({ mode: __TEST__ ? 'open' : 'closed' });
             const sheet = new CSSStyleSheet(); sheet.replaceSync(css); root.adoptedStyleSheets = [sheet];
             box = el('div', '', 'card new'); box.setAttribute('role', 'status'); root.append(box);
+            box.onpointerenter = () => { hovered = true; countdown(); }; box.onpointerleave = () => { hovered = false; countdown(); };
+            box.onfocusin = countdown; box.onfocusout = () => setTimeout(countdown);
             document.documentElement.append(host);
         }
         const top = el('div', '', 'top'), row = el('div', '', 'row'), parts = [];
@@ -58,13 +63,16 @@
             if (s.alsoSaved) said.push(`Also saved ${count(s.alsoSaved, 'article', 'articles')} that had been waiting.`);
             if (said.length) parts.push(el('p', said.join(' ')));
             if (s.blocked?.length) { const b = el('button', `Get the other ${count(s.blocked.length, 'picture', 'pictures')}`, 'link'); b.onclick = open('finish', s.id); const p = el('p'); p.append(b); parts.push(p); }
-            add('Read now', open('read', s.id), 'main'); add('Later', close);
+            add('Read now', open('read', s.id), 'main');
         }
         if (s.state === 'folder') { parts.push(el('p', 'Choose where your articles should live. This happens once.')); add('Choose a folder', open('finish', s.id), 'main'); }
         if (s.state === 'allow') { parts.push(el('p', 'Chrome wants you to allow your folder again. The article is safe until then.')); add('Finish saving', open('finish', s.id), 'main'); }
         if (s.state === 'none') parts.push(el('p', 'If the page is still loading, wait for the text and press the button again.'));
         if (s.state === 'failed') { parts.push(el('p', s.gone ? `The folder "${s.folder}" has moved or been deleted.` : s.message || 'Something went wrong.')); if (s.id) add('Fix it', open('finish', s.id), 'main'); }
         box.replaceChildren(top, ...parts, ...(row.children.length ? [row] : []));
+        const needsReading = s.paywalled || s.blocked?.length || s.shorter || s.messy || s.outcome === 'taken' || (s.pictures && s.got < s.pictures);
+        box.dataset.fades = s.state === 'saved' && !needsReading ? '1' : '';
+        countdown();
         if (s.state !== 'saving') setTimeout(() => box?.classList.remove('new'), 400);
     };
 })();

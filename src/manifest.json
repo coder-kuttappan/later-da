@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Article Saver",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Save the article you're reading as a web page or Markdown file, with its pictures, in a folder you choose.",
   "minimum_chrome_version": "122",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmJdWra1GRsjyZuGOBBXSeUmYDXQFpmT8ILQ7iEOj4pI9yAQBb8x60i+LqBQ5dz1D56QrPYBYgZyGE5EXPFb1vlbT7mCbLqKPH8wqKHxvVyi0tCOZwWOlA88bqbPE5joEfD5GnnRMAveCJ2TtFj6DRqnXbbLKMPFDfngu8uNWEJHNc1t5swwYgbgzojQqDs9CFmdSOYpYWAv+RBRVteypljGri0g84b0JqtcfYqxMG+7d9p/7/Qy3+9fzeI+eLEe5wukm81hftjaOzAG0TBhdwphjdigdg4D4xocDWU+SVyOFx1xXj5xO3TXfaTDIi2Dd3/TPXM4bJNCJGSIL7WhY8wIDAQAB",

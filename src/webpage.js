@@ -2,7 +2,7 @@
 // It carries its own Markdown, so the reader and highlighter treat both kinds alike, and a seal, so a page changed by hand is left alone.
 import { renderFile } from './render.js';
 
-const CSS = `:root{color-scheme:light dark;--p:#fbfbf7;--i:#151515;--s:#5a564e}@media(prefers-color-scheme:dark){:root{--p:#272522;--i:#f3efe6;--s:#bdb6a8}}
+const CSS = `:root{color-scheme:light dark;--p:#fbfbf7;--i:#151515;--s:#5a564e}@media(prefers-color-scheme:dark){:root{--p:#0a0a0a;--i:#e6e2d9;--s:#a7a197}}
 *{box-sizing:border-box}body{margin:0;background:var(--p);color:var(--i);font:19px/1.62 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:680px;margin:0 auto;padding:28px 20px 72px;overflow-wrap:anywhere}h1{font-size:1.75em;line-height:1.15;margin:0 0 .3em}h2,h3,h4{line-height:1.25;margin:1.7em 0 .5em}
 p,ul,ol,blockquote,pre,table{margin:0 0 1.05em}.by{color:var(--s);font-size:.85em;margin-bottom:2em}img{display:block;max-width:100%;height:auto;margin:1.4em auto}a{color:inherit;text-underline-offset:3px}

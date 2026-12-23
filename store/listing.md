@@ -16,7 +16,7 @@ Keeps the article. Loses everything around it.
 Press the button on any article. Article Saver leaves out the adverts, pop-ups and menus, and saves the rest as a normal file in a folder you choose. You own it, even if the website changes or disappears.
 
 SAVE
-• One press. A small card says it's saved, then you choose Read now or Later.
+• One press. A small card says it's saved. Read now, or leave it and it goes away.
 • Save as a web page: one file, pictures inside, opens with a double-click.
 • Or save as Markdown, for Obsidian and notes apps, with pictures in a folder for each article.
 • You're asked once, and can change it in Settings.
@@ -27,6 +27,7 @@ READ
 • A To read list, search, dark mode, and text that goes properly large.
 • Select text to highlight it, or double-click a paragraph and drag the ends. Highlights are saved inside your own file.
 • Delete a paragraph or a box you don't want. Undo, or bring it back later.
+• A wide view in the reader, and a properly dark mode.
 
 TAKE IT WITH YOU
 • Turn an article into one file with the pictures inside, to send to someone or read elsewhere.

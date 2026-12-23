@@ -321,6 +321,10 @@ let size = Math.min(SIZES.length - 1, Math.max(0, +(localStorage.getItem('text-s
 function setSize(by) { size = Math.min(SIZES.length - 1, Math.max(0, size + by)); localStorage.setItem('text-size', size); document.documentElement.style.setProperty('--text', `${SIZES[size]}px`); $('smaller').disabled = size === 0; $('bigger').disabled = size === SIZES.length - 1; }
 $('smaller').onclick = () => { hidePen(); setSize(-1); }; $('bigger').onclick = () => { hidePen(); setSize(1); }; setSize(0);
 
+// ---- Width
+function setWide(wide) { localStorage.setItem('wide', wide ? '1' : ''); document.documentElement.classList.toggle('wide-view', wide); $('width').textContent = wide ? 'Narrow' : 'Wide'; }
+$('width').onclick = () => { hidePen(); setWide(!localStorage.getItem('wide')); }; setWide(!!localStorage.getItem('wide'));
+
 // ---- Settings
 async function drawSettings() {
     $('set-folder').textContent = folder?.name || 'none yet';
