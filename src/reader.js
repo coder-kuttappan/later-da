@@ -315,15 +315,24 @@ $('share').onclick = async () => {
 let scrollTimer;
 addEventListener('scroll', () => { if (!open) return; clearTimeout(scrollTimer); scrollTimer = setTimeout(() => { if (!open) return; remember(open.name, { at: scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight) }); }, 500); }, { passive: true });
 
+// Changing the width or the text size moves everything, so put the line being read back where it was
+function keepPlace(change) {
+    const under = document.querySelector('.tools').getBoundingClientRect().bottom;
+    const at = scrollY > 0 && [...$('text').children].find(e => e.getBoundingClientRect().bottom > under);
+    const top = at && at.getBoundingClientRect().top;
+    change();
+    if (at) scrollBy(0, at.getBoundingClientRect().top - top);
+}
+
 // ---- Text size
 const SIZES = [16, 18, 20, 22, 25, 28, 32, 38, 46];
 let size = Math.min(SIZES.length - 1, Math.max(0, +(localStorage.getItem('text-size') ?? 2)));
 function setSize(by) { size = Math.min(SIZES.length - 1, Math.max(0, size + by)); localStorage.setItem('text-size', size); document.documentElement.style.setProperty('--text', `${SIZES[size]}px`); $('smaller').disabled = size === 0; $('bigger').disabled = size === SIZES.length - 1; }
-$('smaller').onclick = () => { hidePen(); setSize(-1); }; $('bigger').onclick = () => { hidePen(); setSize(1); }; setSize(0);
+$('smaller').onclick = () => { hidePen(); keepPlace(() => setSize(-1)); }; $('bigger').onclick = () => { hidePen(); keepPlace(() => setSize(1)); }; setSize(0);
 
 // ---- Width
 function setWide(wide) { localStorage.setItem('wide', wide ? '1' : ''); document.documentElement.classList.toggle('wide-view', wide); $('width').textContent = wide ? 'Narrow' : 'Wide'; }
-$('width').onclick = () => { hidePen(); setWide(!localStorage.getItem('wide')); }; setWide(!!localStorage.getItem('wide'));
+$('width').onclick = () => { hidePen(); keepPlace(() => setWide(!localStorage.getItem('wide'))); }; setWide(!!localStorage.getItem('wide'));
 
 // ---- Settings
 async function drawSettings() {
