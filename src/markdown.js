@@ -12,7 +12,7 @@ const defuse = code => code.replace(/<%/g, '<\u200b%');
 // A formula goes into the note as it is, and the page wrote it. So it's kept to one line, with nothing that could
 // end the maths early or start a code block, a template, a picture or a tag.
 const safeTex = tex => tex.replace(/(?<!\\)%.*$/gm, '').replace(/\s+/g, ' ').replace(/`/g, "'").replace(/~{3,}/g, '~')
-    .replace(/\\*\$/g, '\\$').replace(/</g, '\\lt{}').replace(/!\[/g, '! [').trim();
+    .replace(/\\*\$/g, '\\$').replace(/</g, '\\lt{}').replace(/!\[/g, '! [').replace(/[\\\s]+$/, '').trim();
 
 const pct = c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
 export const linkTo = path => path.replace(/[%\s()<>#?"\\]/g, pct); // a file in the folder

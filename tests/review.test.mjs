@@ -9,7 +9,7 @@ const bundled = async () => (await build({ stdin: { contents: "import { toMarkdo
 
 test('nothing a page writes can become code or a template in a note', async () => {
     const p = await context.newPage(); await p.addScriptTag({ content: await bundled() });
-    const nasty = ['$$\n\n```dataviewjs\nrequire("child_process")\n```\n\n$$', 'x$\n~~~dataview\nTABLE\n~~~', '<% tp.evil() %>', 'a \\\\$ `=dv.x` <img src=x onerror=y>', '``` dataviewjs', 'a % comment\nb ![i](http://x)'];
+    const nasty = ['$$\n\n```dataviewjs\nrequire("child_process")\n```\n\n$$', 'x$\n~~~dataview\nTABLE\n~~~', '<% tp.evil() %>', 'a \\\\$ `=dv.x` <img src=x onerror=y>', '``` dataviewjs', 'a % comment\nb ![i](http://x)', 'x\\ ', 'y\\'];
     for (const tex of nasty) for (const block of [true, false]) {
         const out = await p.evaluate(a => go(...a), [tex, block, 'T <% tp.evil() %>']);
         const body = out.slice(out.indexOf('\n# '));
@@ -59,4 +59,11 @@ test('a phone copy never replaces a file that is not a copy of ours', async () =
     await usePhone('mine'); await press('/marks');
     assert.deepEqual((await list(probe, '', 'mine')).filter(n => n.endsWith('.html')), []);
     await setSetting('phoneFolder', undefined); await useFolder('one');
+});
+test('phone copies of web pages stay one file however often it is saved', async () => {
+    await useFolder('webphone'); await setSetting('format', 'html');
+    await probe.evaluate(async () => { const h = await (await navigator.storage.getDirectory()).getDirectoryHandle('copies', { create: true }); await new Promise(ok => { const r = indexedDB.open('article-saver', 1); r.onsuccess = () => { const t = r.result.transaction('settings', 'readwrite'); t.objectStore('settings').put(h, 'phoneFolder'); t.oncomplete = () => { r.result.close(); ok(); }; }; }); });
+    for (let i = 0; i < 3; i++) await press('/marks');
+    assert.deepEqual(await list(probe, '', 'copies'), ['Marking.html']);
+    await setSetting('phoneFolder', undefined); await setSetting('format', 'md'); await useFolder('one');
 });

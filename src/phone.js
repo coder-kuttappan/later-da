@@ -4,10 +4,11 @@ import { readArticle, readText, isPage, write } from './files.js';
 import { buildPage, dataUrl, replaceableCopy } from './webpage.js';
 import { renderFile, localPicture } from './render.js';
 
-export async function onePage(folder, name) {
+// asCopy: a web page article is rebuilt without its article details, so the copy is known to be a copy
+export async function onePage(folder, name, { asCopy = false } = {}) {
     const article = await readArticle(folder, name);
     if (!article) throw new Error('The file has gone');
-    if (isPage(name)) return article.raw;
+    if (isPage(name)) return asCopy ? buildPage(article.text, name, article.pictures, { keep: false }) : article.raw;
     const pictures = {};
     for (const img of renderFile(article.text, name).body.querySelectorAll('img[data-local]')) {
         try { pictures[img.dataset.local] = await dataUrl(await localPicture(folder, img.dataset.local)); } catch { /* a link instead */ }
@@ -30,7 +31,7 @@ export async function refreshPhoneCopy(name) {
         await changeSetting('phoneMissed', list => [...new Set([...(list || []), name])]);
         return false;
     }
-    await write(phone, await copyName(phone, name.replace(/\.(md|html)$/i, '')), await onePage(folder, name));
+    await write(phone, await copyName(phone, name.replace(/\.(md|html)$/i, '')), await onePage(folder, name, { asCopy: true }));
     return true;
 }
 // Copies that were missed while Chrome wanted the folder allowed again
