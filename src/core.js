@@ -88,7 +88,8 @@ export async function finishWaiting(except) {
         await navigator.locks.request(`article-${id}`, { ifAvailable: true }, async lock => {
             const r = lock && await getArticle(id);
             if (r?.status !== 'new' || r.article || !await getPage(id)) return;
-            if ((await work(id)).state === 'saved') count++;
+            // A page the engine can't read would fail the same way every time, so it isn't kept for another try
+            try { if ((await work(id)).state === 'saved') count++; } catch (e) { console.warn('Could not finish', id, e); if (!(await getArticle(id))?.article) await deleteArticle(id); }
         }).catch(e => console.warn('Could not finish', id, e));
     }
     const { folder, folderId } = await currentFolder();
