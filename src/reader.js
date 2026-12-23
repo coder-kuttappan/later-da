@@ -331,8 +331,8 @@ function setSize(by) { size = Math.min(SIZES.length - 1, Math.max(0, size + by))
 $('smaller').onclick = () => { hidePen(); keepPlace(() => setSize(-1)); }; $('bigger').onclick = () => { hidePen(); keepPlace(() => setSize(1)); }; setSize(0);
 
 // ---- Width
-function setWide(wide) { localStorage.setItem('wide', wide ? '1' : ''); document.documentElement.classList.toggle('wide-view', wide); $('width').textContent = wide ? 'Narrow' : 'Wide'; }
-$('width').onclick = () => { hidePen(); keepPlace(() => setWide(!localStorage.getItem('wide'))); }; setWide(!!localStorage.getItem('wide'));
+function setWide(wide) { localStorage.setItem('wide', wide ? '1' : ''); document.documentElement.classList.toggle('wide-view', wide); $('wide').setAttribute('aria-pressed', wide); $('narrow').setAttribute('aria-pressed', !wide); }
+for (const id of ['narrow', 'wide']) $(id).onclick = () => { hidePen(); keepPlace(() => setWide(id === 'wide')); }; setWide(!!localStorage.getItem('wide'));
 
 // ---- Settings
 async function drawSettings() {

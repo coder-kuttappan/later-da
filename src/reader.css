@@ -12,9 +12,10 @@
 #empty { border-top: 0; }
 .tools { position: sticky; top: 0; background: var(--panel); z-index: 2; justify-content: space-between; } .tools .text-btn { min-height: 44px; }
 .sizes { display: flex; border: 2px solid var(--line); background: var(--line); gap: 2px; } .sizes button { width: 48px; height: 42px; border: 0; background: var(--panel); font-weight: 800; line-height: 1; } .sizes button:last-child { font-size: 25px; } .sizes button:hover { background: var(--hover); } .sizes button:disabled { color: var(--soft); font-weight: 400; cursor: default; }
+.widths button { display: grid; place-items: center; } .widths button[aria-pressed="true"] { background: #151515; color: var(--on-ink); }
 .sheet { max-width: calc(var(--text) * 34); margin: 0 auto; padding: 36px 22px 56px; font-size: var(--text); line-height: 1.62; overflow-wrap: anywhere; }
 html.wide-view .page { max-width: 1600px; } html.wide-view .sheet { max-width: none; padding-left: 56px; padding-right: 56px; }
-@media (max-width: 900px) { #width { display: none; } html.wide-view .sheet { padding-left: 14px; padding-right: 14px; } }
+@media (max-width: 900px) { .widths { display: none; } html.wide-view .sheet { padding-left: 14px; padding-right: 14px; } }
 .title { font-size: 1.8em; font-weight: 800; font-stretch: 105%; line-height: 1.12; text-wrap: balance; }
 .sheet .soft { font-size: max(15px, .78em); } .by { margin: .5em 0 2em; }
 .remote { border: 2px solid var(--line); padding: 10px 14px; margin-bottom: 1.6em; font-size: max(15px, .8em); line-height: 1.4; }
