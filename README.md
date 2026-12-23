@@ -1,13 +1,13 @@
 # Article Saver
 
-A Chrome extension that saves the article you're reading as a clean Markdown file, with its pictures, in a folder you choose. No account, no AI.
+A Chrome extension that saves the article you're reading as a web page or Markdown file, with its pictures, in a folder you choose. No account, no AI.
 
 **Status:** early, and not on the Chrome Web Store yet.
 
 - **Press the button on an article** and it's saved. A small card offers Read now or Later.
-- **Press it on a blank tab** and it's a reader for that folder, with highlights saved into the same Markdown files as `==text==`.
-- **Pictures** go in `images/Article name/`.
-- **For phones,** it can also save each article as one HTML file with the pictures inside.
+- **Press it on a blank tab** and it's a reader for that folder, with highlights saved into the same files.
+- **Web page** (the choice already made for you) is one HTML file with the pictures inside, which opens with a double-click.
+- **Markdown** keeps pictures in `images/Article name/`, and can also save a one-file copy for your phone.
 
 ## Try it
 
@@ -24,6 +24,7 @@ A Chrome extension that saves the article you're reading as a clean Markdown fil
 3. `extract.js` finds the article with [Defuddle](https://github.com/kepano/defuddle). [Readability](https://github.com/mozilla/readability) checks the result and takes over if too much text is missing. `clean.js` is the allowlist of HTML that survives.
 4. `pictures.js` downloads the pictures, `markdown.js` writes the text and `files.js` saves both. It never replaces a file you changed or one it didn't make.
 5. `reader.js` is the reader. `render.js` turns a file into a page, and `highlight.js` edits the file only when it can match the screen to it letter for letter.
-6. `phone.js` makes the one-file copy. `save.html` is for the few things that need a click: choosing a folder, Chrome's Allow and picture access.
+6. `webpage.js` writes the web page kind. It carries its own Markdown, so the reader and highlighter treat both alike, and a seal, so a page changed by hand is left alone.
+7. `phone.js` makes the one-file copy. `save.html` is for the few things that need a click: choosing a folder, Chrome's Allow and picture access.
 
 Code samples containing `<%`, and inline code starting with `=` or `$=`, get an invisible space, because some Obsidian plugins would otherwise run them as commands.

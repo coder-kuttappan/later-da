@@ -1,5 +1,5 @@
 // The whole save, from stored page to files. Runs in the hidden page (offscreen.js) or on the save page.
-import { getArticle, putArticle, deleteArticle, allArticles, getSetting, getPage, putPage, slimDown } from './db.js';
+import { getArticle, putArticle, deleteArticle, allArticles, getSetting, getPage, putPage, slimDown, getFormat } from './db.js';
 import { extract } from './extract.js';
 import { collect } from './pictures.js';
 import { saveFiles } from './files.js';
@@ -34,7 +34,7 @@ async function writeOut(record, folder, folderId, urls) {
     // One save at a time, however many are going on
     return navigator.locks.request('article-files', async () => {
         await catchUp(record);
-        const outcome = await saveFiles(record, folder, folderId, urls);
+        const outcome = await saveFiles(record, folder, folderId, urls, { format: await getFormat() });
         record.status = 'saved'; await putArticle(record);
         return outcome;
     });

@@ -1,6 +1,7 @@
-import { getSetting, putSetting, changeSetting, getArticle } from './db.js';
+import { getSetting, putSetting, changeSetting, getArticle, getFormat } from './db.js';
 import { currentFolder, canUse, finishWaiting, tidyOldPictures } from './core.js';
-import { readText, write, hash } from './files.js';
+import { readArticle, writeArticle, isPage } from './files.js';
+import { pageDetails } from './webpage.js';
 import { renderFile, readDetails, localPicture } from './render.js';
 import { addHighlight, removeHighlight, selectedPieces } from './highlight.js';
 import { onePage, refreshPhoneCopy, catchUpPhone } from './phone.js';
@@ -29,14 +30,15 @@ function toast(text) { $('toast').textContent = text; show('toast'); clearTimeou
 async function loadList() {
     state = await getSetting(`reading:${folderId}`) || {};
     const handles = [];
-    for await (const [name, h] of folder.entries()) if (h.kind === 'file' && /\.md$/i.test(name) && !name.startsWith('.')) handles.push([name, h]);
+    for await (const [name, h] of folder.entries()) if (h.kind === 'file' && /\.(md|html)$/i.test(name) && !name.startsWith('.')) handles.push([name, h]);
     const found = []; let next = 0;
     await Promise.all(Array.from({ length: 16 }, async () => {
         while (next < handles.length) {
             const [name, h] = handles[next++];
             try {
-                const file = await h.getFile(), d = readDetails(await file.slice(0, 4000).text(), name);
-                found.push({ name, ...d, when: file.lastModified, minutes: Math.max(1, Math.round(file.size / 1400)), mine: !!(d.captured && d.source) });
+                const file = await h.getFile(), d = isPage(name) ? pageDetails(await file.slice(0, 16000).text()) : readDetails(await file.slice(0, 4000).text(), name);
+                // Any other web page in the folder isn't ours to list
+                if (d) found.push({ name, ...d, when: file.lastModified, minutes: Math.max(1, Math.round((d.size || file.size) / 1400)), mine: !!(d.captured && d.source) });
             } catch { /* moved while we were looking */ }
         }
     }));
@@ -61,9 +63,9 @@ function drawList() {
 
 // ---- One article
 async function openArticle(name) {
-    const text = await readText(folder, name).catch(() => null);
-    if (text === null) return message('That file isn\'t in the folder any more', 'It may have been moved, renamed or deleted.', ['Back to the list', () => { location.hash = ''; }]);
-    open = { name, text }; showRemote = false;
+    const article = await readArticle(folder, name).catch(() => null);
+    if (!article) return message('That file isn\'t in the folder any more', 'It may have been moved, renamed or deleted.', ['Back to the list', () => { location.hash = ''; }]);
+    open = { name, ...article }; showRemote = false;
     await draw(); show('message', false); show('list', false); show('article');
     scrollTo(0, (state[name]?.at || 0) * (document.documentElement.scrollHeight - innerHeight));
 }
@@ -82,7 +84,12 @@ async function draw() {
     let away = 0;
     await Promise.all([...text.querySelectorAll('img')].map(async img => {
         if (img.dataset.local) {
-            try { const u = URL.createObjectURL(await localPicture(folder, img.dataset.local)); urls.push(u); img.src = u; await img.decode().catch(() => {}); }
+            try {
+                const data = open.pictures?.[img.dataset.local];
+                if (open.pictures && !data) throw 0;
+                const u = URL.createObjectURL(data ? await (await fetch(data)).blob() : await localPicture(folder, img.dataset.local)); urls.push(u); img.src = u;
+                await img.decode().catch(() => {});
+            }
             catch { img.replaceWith(el('span', `[Missing picture${img.alt ? `: ${img.alt}` : ''}]`, 'soft')); }
         } else if (showRemote) { img.referrerPolicy = 'no-referrer'; img.src = img.dataset.remote; }
         else { away++; img.replaceWith(el('span', `[Picture on ${site(img.dataset.remote)}]`, 'soft')); }
@@ -94,12 +101,13 @@ async function change(make, refusal) {
     show('pen', false);
     const keep = scrollY;
     await navigator.locks.request('article-files', async () => {
-        const now = await readText(folder, open.name);
-        if (now !== open.text) { if (now === null) return toast('That file has gone from the folder.'); open.text = now; await draw(); scrollTo(0, keep); return toast('This file was changed somewhere else, so I\'ve loaded the new version. Try again.'); }
+        const now = await readArticle(folder, open.name);
+        if (now?.raw !== open.raw) { if (!now) return toast('That file has gone from the folder.'); Object.assign(open, now); await draw(); scrollTo(0, keep); return toast('This file was changed somewhere else, so I\'ve loaded the new version. Try again.'); }
         const next = make(open.text);
         if (!next) return toast(refusal);
-        await write(folder, open.name, next);
-        open.text = next; await draw(); scrollTo(0, keep);
+        const written = await writeArticle(folder, open.name, open, next);
+        if (!written) return toast('This web page was changed outside Article Saver, so I left it alone.');
+        Object.assign(open, written); await draw(); scrollTo(0, keep);
         refreshPhoneCopy(open.name).catch(() => {});
     }).catch(e => { console.warn(e); toast(`That didn't save. Chrome said: ${e.message}`); });
 }
@@ -164,12 +172,17 @@ async function drawSettings() {
     const all = await chrome.permissions.contains(SITES);
     $('set-pictures').textContent = all ? 'Stop allowing' : 'Allow';
     $('pictures-now').textContent = all ? 'Allowed. Used only for pictures in articles you save.' : 'Off. Some pictures stay as links, and you\'re asked each time.';
+    const format = await getFormat();
+    for (const r of document.querySelectorAll('[name=format]')) r.checked = r.value === format;
     const phone = await getSetting('phoneFolder'), ok = phone && await phone.queryPermission({ mode: 'readwrite' }) === 'granted';
+    // A web page already opens on a phone, so the extra copy is only offered with Markdown
+    show('phone-setting', format === 'md' || !!phone);
     $('set-phone').textContent = phone ? 'Turn off' : 'Choose a folder'; show('allow-phone', !!phone && !ok);
     $('phone-now').textContent = !phone ? 'Off.' : ok ? `On. Copies go into "${phone.name}".` : `Paused. Chrome wants you to allow "${phone.name}" again.`;
 }
 $('settings-button').onclick = async () => { await drawSettings(); $('settings').showModal(); };
 $('settings').addEventListener('click', e => { if (e.target === $('settings') || e.target.closest('[data-close]')) $('settings').close(); });
+for (const r of document.querySelectorAll('[name=format]')) r.onchange = async () => { await putSetting('format', r.value); await drawSettings(); };
 $('set-pictures').onclick = async () => { await chrome.permissions[await chrome.permissions.contains(SITES) ? 'remove' : 'request'](SITES).catch(() => {}); await drawSettings(); };
 $('set-phone').onclick = async () => {
     if (await getSetting('phoneFolder')) await putSetting('phoneFolder', undefined);

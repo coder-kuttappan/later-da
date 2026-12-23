@@ -1,4 +1,4 @@
-// Turns a Markdown file into a page. Used by the reader and the phone copy. Nothing in a file can run.
+// Turns Markdown into a page. Used by the reader, web page files and the phone copy. Nothing in a file can run.
 import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import mark from 'markdown-it-mark';
@@ -51,7 +51,7 @@ export function readDetails(text, name = '') {
         }
         start = /^## Full Document/.test(lines[n] || '') ? n + 1 : n;
     }
-    d.title ||= name.replace(/\.md$/, '');
+    d.title ||= name.replace(/\.(md|html)$/i, '');
     return { ...d, start };
 }
 

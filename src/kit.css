@@ -88,3 +88,8 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
     .bubble.pop { animation: pop .32s cubic-bezier(.16,1,.3,1); transform-origin: 0 50%; }
     @keyframes pop { from { transform: scale(.94) rotate(-1.5deg); } to { transform: none; } }
 }
+
+/* Web page or Markdown */
+input[type=radio] { width: 18px; height: 18px; accent-color: currentColor; flex: none; margin: 0; }
+label:has(> input[type=radio]) { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+.format { border: 0; padding: 0; margin: 14px 0 0; } .format legend { font-weight: 800; padding: 0; margin-bottom: 2px; }

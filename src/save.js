@@ -14,7 +14,7 @@ function note(text) { const li = document.createElement('li'); li.textContent = 
 
 async function askFolder() {
     status('Where should your articles live?', 'You choose once. Every article goes there as a normal file that you own.');
-    $('how-to').classList.remove('hidden'); buttons('choose'); say('Pick a folder. I\'ll wait.');
+    $('how-to').classList.remove('hidden'); $('format').classList.remove('hidden'); buttons('choose'); say('Pick a folder. I\'ll wait.');
 }
 async function offerPictures() {
     if (await chrome.permissions.contains(SITES)) return finish();
@@ -32,7 +32,7 @@ function finish() {
 }
 
 async function save() {
-    buttons(); $('notes').replaceChildren(); $('how-to').classList.add('hidden');
+    buttons(); $('notes').replaceChildren(); $('how-to').classList.add('hidden'); $('format').classList.add('hidden');
     status('Saving...');
     const r = await processArticle(id, (n, all) => { $('status').textContent = `Getting the pictures: ${n} of ${all}`; });
     if (r.id) { id = r.id; history.replaceState(null, '', `?id=${id}`); }
@@ -69,8 +69,10 @@ $('choose').onclick = $('change').onclick = async () => {
     try { picked = await showDirectoryPicker({ id: 'articles', mode: 'readwrite', startIn: 'documents' }); }
     catch (e) { if (e.name !== 'AbortError') status('Chrome couldn\'t open that folder', `${e.message} Try a folder inside Documents instead.`); return; }
     const { folder } = await currentFolder();
+    // Asked once, with the first folder. Settings in the reader changes it.
+    if (welcoming) await putSetting('format', document.querySelector('[name=format]:checked').value);
     if (!folder || !await folder.isSameEntry(picked)) { await putSetting('folder', picked); await putSetting('folderId', crypto.randomUUID()); }
-    await showFolder(); $('how-to').classList.add('hidden');
+    await showFolder(); $('how-to').classList.add('hidden'); $('format').classList.add('hidden');
     if (welcoming) await offerPictures(); else if (id) await save(); else { await finishWaiting(); finish(); }
 };
 $('allow').onclick = $('retry').onclick = async () => {

@@ -40,6 +40,8 @@ export async function slimDown() {
 export const getPicture = (article, url) => run('pictures', 'readonly', s => s.get([article, url]));
 export const putPicture = p => run('pictures', 'readwrite', s => s.put(p));
 export const getSetting = k => run('settings', 'readonly', s => s.get(k));
+// What new articles are saved as. People who already had a folder before there was a choice stay on Markdown.
+export const getFormat = async () => await getSetting('format') || (await getSetting('folder') ? 'md' : 'html');
 // Reads and writes in one step, so two tabs can't undo each other's changes
 export const changeSetting = (k, change) => run('settings', 'readwrite', s => { const r = s.get(k); r.onsuccess = () => s.put(change(r.result), k); return r; });
 export const putSetting = (k, v) => run('settings', 'readwrite', s => s.put(v, k));

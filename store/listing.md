@@ -4,7 +4,7 @@
 
 **Title:** Article Saver (comes from the upload)
 
-**Summary:** comes from the upload: "Save the article you're reading as a clean Markdown file, with its pictures, in a folder you choose."
+**Summary:** comes from the upload: "Save the article you're reading as a web page or Markdown file, with its pictures, in a folder you choose."
 
 **Category:** Tools (or the closest one offered)
 **Language:** English
@@ -17,8 +17,9 @@ Press the button on any article. Article Saver leaves out the adverts, pop-ups a
 
 SAVE
 • One press. A small card says it's saved, then you choose Read now or Later.
-• Each article is a Markdown file, which opens in Obsidian and any text editor.
-• Pictures are saved too, in a folder for each article.
+• Save as a web page: one file, pictures inside, opens with a double-click.
+• Or save as Markdown, for Obsidian and notes apps, with pictures in a folder for each article.
+• You're asked once, and can change it in Settings.
 • It never replaces a file you've edited or one it didn't make.
 
 READ
@@ -28,7 +29,7 @@ READ
 
 TAKE IT WITH YOU
 • Turn an article into one file with the pictures inside, to send to someone or read elsewhere.
-• Or save that kind of copy automatically into a folder that reaches your phone.
+• With Markdown, it can also save that kind of copy automatically into a folder that reaches your phone.
 
 PRIVATE
 • No account, no AI, no adverts and no tracking.
