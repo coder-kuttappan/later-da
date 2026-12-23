@@ -91,8 +91,8 @@ async function draw() {
     if (showRemoved) drawRemoved(text);
     const away = await loadPictures(text);
     show('removed', open.removed.length > 0);
-    $('removed-text').textContent = `You removed ${open.removed.length === 1 ? 'one part' : `${open.removed.length} parts`}.`;
-    $('show-removed').textContent = showRemoved ? 'Hide them' : 'Show what was removed';
+    $('removed-text').textContent = `You deleted ${open.removed.length === 1 ? 'one part' : `${open.removed.length} parts`}.`;
+    $('show-removed').textContent = showRemoved ? 'Hide them' : 'Show what was deleted';
     show('remote', away > 0); $('remote-text').textContent = `${away === 1 ? 'One picture is' : `${away} pictures are`} still on the original website. Loading ${away === 1 ? 'it' : 'them'} contacts that site.`;
     $('done').textContent = state[open.name]?.read ? 'Move back to To read' : 'Mark as read';
 }
@@ -142,7 +142,7 @@ async function removeBlocks(blocks) {
         });
         return result.text;
     }, 'I couldn\'t take that out, so I left it alone.', async () => { open.removed = [...open.removed, ...taken]; await putSetting(removedKey(), open.removed); });
-    if (done) toast('Removed.', 'Undo', () => bringBack(taken.map(p => p.id)));
+    if (done) toast('Deleted.', 'Undo', () => bringBack(taken.map(p => p.id)));
 }
 async function bringBack(ids) {
     const back = open.removed.filter(p => ids.includes(p.id));
@@ -171,10 +171,16 @@ async function change(make, refusal, after) {
     return done;
 }
 let chosen = null, unmarking = null, active = null;
-function hidePen() { show('pen', false); show('brush', false); show('grip-a', false); show('grip-b', false); unmarking = active = null; }
+// What Delete would take, outlined while it's pointed at: whole paragraphs, however few words are selected
+function preview(on) {
+    for (const e of $('text').querySelectorAll('.doomed')) e.classList.remove('doomed');
+    if (on) for (const b of active ? [active.block] : chosen?.blocks || []) (b.tagName === 'SPAN' ? b.closest('li') || b : b).classList.add('doomed');
+}
+for (const [event, on] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) $('brush').addEventListener(event, () => preview(on));
+function hidePen() { preview(false); show('pen', false); show('brush', false); show('grip-a', false); show('grip-b', false); unmarking = active = null; }
 function placePen(r, label) {
     $('pen').textContent = label || ''; show('pen', !!label); show('brush');
-    const wide = (label ? $('pen').offsetWidth + 6 : 0) + $('brush').offsetWidth;
+    const wide = (label ? $('pen').offsetWidth + 16 : 0) + $('brush').offsetWidth;
     const left = Math.min(Math.max(8, r.left + r.width / 2 - wide / 2), innerWidth - wide - 16);
     const top = (r.bottom + 70 < innerHeight ? r.bottom + 20 : Math.max(8, r.top - 66)) + scrollY;
     $('pen').style.left = `${left}px`; $('brush').style.left = `${left + wide - $('brush').offsetWidth}px`;
@@ -203,7 +209,7 @@ const highlight = () => {
 $('pen').onclick = () => unmarking ? unmark(unmarking) : highlight();
 $('brush').onclick = () => {
     if (active) return removeBlocks([active.block]);
-    if (chosen.refused) { hidePen(); return toast('Tables and code can\'t be removed yet.'); }
+    if (chosen.refused) { hidePen(); return toast('Tables and code can\'t be deleted yet.'); }
     const blocks = chosen.blocks; getSelection().removeAllRanges();
     return removeBlocks(blocks);
 };
@@ -218,7 +224,7 @@ function offerUnmark(m) {
         show(id); const g = $(id);
         g.style.left = `${x}px`; g.style.top = `${r.top + scrollY}px`; g.style.height = `${r.height}px`;
     }
-    placePen(m.getBoundingClientRect(), 'Remove highlight');
+    placePen(m.getBoundingClientRect(), 'Unhighlight');
 }
 function unmark(m) {
     const { block, index } = active || {}; hidePen();

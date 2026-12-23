@@ -38,7 +38,7 @@ test('highlights go into the file and survive saving again', async () => {
     const marked = await readFile(probe, name);
     assert.equal(marked.replaceAll('==', ''), start.replaceAll('==', ''), 'only highlight marks may change');
     const again = await press('/marks'); assert.match(again.text, /Already saved/); assert.equal(await readFile(probe, name), marked);
-    for (let n = 5; n > 0; n--) { await p.locator('#text mark').first().evaluate(m => m.focus()); await p.keyboard.press('Enter'); assert.equal(await p.locator('#pen').innerText(), 'Remove highlight'); assert.equal((await marks(p)).length, n); await p.locator('#pen').click(); await p.waitForFunction(n => document.querySelectorAll('#text mark').length === n, n - 1); }
+    for (let n = 5; n > 0; n--) { await p.locator('#text mark').first().evaluate(m => m.focus()); await p.keyboard.press('Enter'); assert.equal(await p.locator('#pen').innerText(), 'Unhighlight'); assert.equal((await marks(p)).length, n); await p.locator('#pen').click(); await p.waitForFunction(n => document.querySelectorAll('#text mark').length === n, n - 1); }
     assert.equal(await readFile(probe, name), start);
 });
 test('overlapping highlights join up', async () => {

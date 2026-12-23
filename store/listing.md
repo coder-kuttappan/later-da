@@ -26,7 +26,7 @@ READ
 • Press the button on a blank tab and your articles open in a clean reader.
 • A To read list, search, dark mode, and text that goes properly large.
 • Select text to highlight it, or double-click a paragraph and drag the ends. Highlights are saved inside your own file.
-• Brush away a paragraph you don't want. Undo, or bring it back later.
+• Delete a paragraph or a box you don't want. Undo, or bring it back later.
 
 TAKE IT WITH YOU
 • Turn an article into one file with the pictures inside, to send to someone or read elsewhere.

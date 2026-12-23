@@ -42,7 +42,9 @@ for (const format of ['md', 'html']) test(`brush, Undo, Show what was removed an
     await setSetting('format', format);
     const { name } = await press(format === 'md' ? '/plain' : '/lazy'); const p = await read(name);
     const start = await readFile(probe, name), text = async () => format === 'md' ? readFile(probe, name) : source(await readFile(probe, name));
-    await select(p, 'paragraph 2 says', 'paragraph 3 says'); await p.click('#brush'); await p.locator('#removed').waitFor();
+    await select(p, 'paragraph 2 says', 'paragraph 3 says'); await p.hover('#brush'); assert.equal(await p.locator('#text .doomed').count(), 2, 'both paragraphs are outlined');
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/delete-${format}.png` });
+    await p.click('#brush'); await p.locator('#removed').waitFor();
     assert.ok(!(await text()).includes(words(2)) && !(await text()).includes(words(3)) && (await text()).includes(words(4)));
     assert.equal(await p.locator('#text p', { hasText: 'only paragraph 2 says' }).count(), 0);
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/undo-${format}.png` });
@@ -51,7 +53,7 @@ for (const format of ['md', 'html']) test(`brush, Undo, Show what was removed an
     await select(p, 'paragraph 1 says', 'paragraph 1 says'); await p.click('#brush'); await p.locator('#removed').waitFor();
     await select(p, 'paragraph 4 says', 'paragraph 4 says'); await p.click('#brush'); await until(async () => !(await text()).includes(words(4)));
     const again = await read(name); // still there after closing the tab
-    assert.match(await again.locator('#removed').innerText(), /removed 2 parts/); assert.equal(await again.locator('.ghost').count(), 0);
+    assert.match(await again.locator('#removed').innerText(), /deleted 2 parts/); assert.equal(await again.locator('.ghost').count(), 0);
     await again.click('#show-removed'); assert.equal(await again.locator('.ghost').count(), 2);
     assert.match(await again.locator('#text > *').first().innerText(), /only paragraph 1 says/);
     await again.locator('.ghost button').first().click(); await until(async () => (await again.locator('.ghost').count()) === 1);
@@ -63,13 +65,13 @@ test('double-click highlights the paragraph, the handles move its ends, and it c
     const p = await read('Drag.md'), is = async line => { await until(async () => (await readFile(probe, 'Drag.md')).split('\n')[2] === line); assert.equal((await readFile(probe, 'Drag.md')).split('\n')[2], line); };
     await p.locator('#text p').first().dblclick({ position: { x: 60, y: 12 } });
     await is('==Alpha bravo charlie delta echo foxtrot golf hotel.==');
-    await p.locator('#grip-a').waitFor(); assert.equal(await p.locator('#pen').innerText(), 'Remove highlight');
+    await p.locator('#grip-a').waitFor(); assert.equal(await p.locator('#pen').innerText(), 'Unhighlight');
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/grips.png` });
     const at = word => p.evaluate(word => { const n = [...document.querySelectorAll('#text mark, #text p')].flatMap(e => [...e.childNodes]).find(n => n.nodeType === 3 && n.data.includes(word)), r = document.createRange(); r.setStart(n, n.data.indexOf(word) + 2); r.setEnd(n, n.data.indexOf(word) + 3); const b = r.getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2 }; }, word);
     const drag = async (grip, to) => { const b = await p.locator(grip).boundingBox(); await p.mouse.move(b.x + 1, b.y + b.height / 2); await p.mouse.down(); await p.mouse.move(to.x, to.y, { steps: 8 }); await p.mouse.up(); };
     await drag('#grip-a', await at('charlie')); await is('Alpha bravo ==charlie delta echo foxtrot golf hotel.==');
     await p.locator('#grip-b').waitFor(); await drag('#grip-b', await at('echo')); await is('Alpha bravo ==charlie delta echo== foxtrot golf hotel.');
-    await p.locator('#pen', { hasText: 'Remove highlight' }).click(); await is('Alpha bravo charlie delta echo foxtrot golf hotel.');
+    await p.locator('#pen', { hasText: 'Unhighlight' }).click(); await is('Alpha bravo charlie delta echo foxtrot golf hotel.');
 });
 test('a sign-up box in the middle of an article is left out, and the article around it stays', async () => {
     await setSetting('format', 'md');
