@@ -5,7 +5,7 @@ A Chrome extension that saves the article you're reading as a web page or Markdo
 **Status:** early, and not on the Chrome Web Store yet.
 
 - **Press the button on an article** and it's saved. A small card offers Read now or Later.
-- **Press it on a blank tab** and it's a reader for that folder, with highlights saved into the same files.
+- **Press it on a blank tab** and it's a reader for that folder, with highlights saved into the same files. Double-click highlights a paragraph, with handles to adjust it, and a brush removes paragraphs (with Undo and Show what was removed).
 - **Web page** (the choice already made for you) is one HTML file with the pictures inside, which opens with a double-click.
 - **Markdown** keeps pictures in `images/Article name/`, and can also save a one-file copy for your phone.
 

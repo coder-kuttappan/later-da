@@ -1,6 +1,6 @@
 {
   "name": "article-saver",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Save an article you're reading as a web page or Markdown file you own.",
   "license": "MIT",

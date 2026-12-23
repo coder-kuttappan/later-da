@@ -1,5 +1,5 @@
 // Writing to the chosen folder. Rule: never replace anything the person changed or that this extension didn't make.
-import { getPicture, allArticles } from './db.js';
+import { getPicture, allArticles, putSetting } from './db.js';
 import { toMarkdown, fileName, linkTo, remoteLink } from './markdown.js';
 import { buildPage, readPage, untouched, dataUrl } from './webpage.js';
 
@@ -41,6 +41,8 @@ async function freeName(folder, title, ending) {
         if (await readText(folder, name) === null) return { name, taken: n > 1 };
     }
 }
+// A brand new file starts with nothing removed, whatever had that name before
+const forgetRemoved = (folderId, name) => putSetting(`removed:${folderId}:${name}`, []);
 const slugOf = title => fileName(title).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50).replace(/-$/, '') || 'article';
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -49,6 +51,7 @@ async function savePage(record, folder, folderId, urls, old) {
     const present = old ? await readText(folder, old.name) : null;
     const changed = present !== null && await hash(present) !== old.hash;
     const { name, taken } = present !== null ? { name: old.name } : await freeName(folder, record.article.title, 'html');
+    if (present === null) await forgetRemoved(folderId, name);
     const kept = () => { record.file = { name, folderId, hash: old.hash }; return 'kept'; };
     // Changed by hand rather than by highlighting: hands off
     if (changed && !await untouched(present)) return kept();
@@ -85,6 +88,7 @@ export async function saveFiles(record, folder, folderId, urls, { format = 'md',
     const changed = present !== null && await hash(present) !== old.hash;
 
     const { name, taken } = present !== null ? { name: old.name } : await freeName(folder, record.article.title, 'md');
+    if (present === null) await forgetRemoved(folderId, name);
     const outcome = changed ? 'kept' : taken ? 'taken' : '';
 
     const before = present !== null ? record.pictures || {} : {}, now = {}, moved = [];

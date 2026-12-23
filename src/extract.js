@@ -86,7 +86,30 @@ function day(value) {
 }
 const line = s => String(s || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-export function extract(page) {
+// "Sign up for our emails" boxes dropped into the middle of an article
+const SIGNUP = 'form, [class*="newsletter" i], [class*="signup" i], [class*="sign-up" i], [class*="subscribe" i], [class*="subscription" i], [class*="mailchimp" i], [class*="mc4wp" i], [class*="marketo" i]';
+// Both are needed: it asks, and it has somewhere to answer. The word "newsletter" alone is just a word.
+const ASKS = /sign(ing)? ?up\b|\bsubscribe\b|in(to)? your inbox|emailed to you/i;
+const takesAnswer = (box, text) => box.matches('form') || !!box.querySelector('form, input, button') || /\be-?mail|inbox/i.test(text);
+export function dropSignups(html) {
+    const doc = parse(html);
+    const words = el => { const copy = el.cloneNode(true); copy.querySelectorAll('script, style, template, noscript').forEach(e => e.remove()); return copy.textContent.replace(/\s+/g, ' ').trim(); };
+    let dropped = 0;
+    for (const found of doc.body.querySelectorAll(SIGNUP)) {
+        if (!doc.body.contains(found) || words(found).length > 700 || found.querySelector('h1')) continue;
+        // The heading and the pitch usually sit just outside the form
+        let box = found;
+        // Never climbing into the article's own text: leaving a box behind beats losing a paragraph
+        const writing = el => [...el.querySelectorAll('p, li, blockquote')].some(p => words(p).length > 100 && !ASKS.test(words(p)) && !found.contains(p));
+        while (box.parentElement && !/^(BODY|MAIN|ARTICLE)$/.test(box.parentElement.tagName) && !box.parentElement.querySelector('h1') && words(box.parentElement).length <= 700 && !writing(box.parentElement)) box = box.parentElement;
+        const said = words(box);
+        if (ASKS.test(said) && takesAnswer(box, said) && !writing(box)) { box.remove(); dropped++; }
+    }
+    return dropped ? '<!doctype html>' + doc.documentElement.outerHTML : html;
+}
+
+export function extract(original) {
+    const page = { ...original, html: dropSignups(original.html) };
     let main = null, second = null;
     try { main = runDefuddle(page.html, page.url, false); } catch (e) { console.warn('Defuddle failed', e); }
     try { second = new Readability(parse(page.html)).parse(); } catch (e) { console.warn('Readability failed', e); }

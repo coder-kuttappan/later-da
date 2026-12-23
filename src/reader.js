@@ -3,7 +3,8 @@ import { currentFolder, canUse, finishWaiting, tidyOldPictures } from './core.js
 import { readArticle, writeArticle, isPage } from './files.js';
 import { pageDetails } from './webpage.js';
 import { renderFile, readDetails, localPicture } from './render.js';
-import { addHighlight, removeHighlight, selectedPieces } from './highlight.js';
+import { addHighlight, removeHighlight, selectedPieces, textNodes } from './highlight.js';
+import { removeLines, restore, placeOf, rebuild } from './cleanup.js';
 import { onePage, refreshPhoneCopy, catchUpPhone } from './phone.js';
 
 const $ = id => document.getElementById(id);
@@ -24,7 +25,11 @@ function message(title, text, ...buttons) {
     $('message-buttons').replaceChildren(...buttons.map(([label, act], i) => { const b = el('button', label, i ? 'big' : 'big main'); b.onclick = act; return b; }));
 }
 let toastTimer;
-function toast(text) { $('toast').textContent = text; show('toast'); clearTimeout(toastTimer); toastTimer = setTimeout(() => show('toast', false), 4500); }
+function toast(text, label, act) {
+    $('toast').textContent = text;
+    if (label) { const b = el('button', label, 'text-btn'); b.onclick = () => { show('toast', false); act(); }; $('toast').append(' ', b); }
+    show('toast'); clearTimeout(toastTimer); toastTimer = setTimeout(() => show('toast', false), label ? 9000 : 4500);
+}
 
 // ---- The list
 async function loadList() {
@@ -65,7 +70,8 @@ function drawList() {
 async function openArticle(name) {
     const article = await readArticle(folder, name).catch(() => null);
     if (!article) return message('That file isn\'t in the folder any more', 'It may have been moved, renamed or deleted.', ['Back to the list', () => { location.hash = ''; }]);
-    open = { name, ...article }; showRemote = false;
+    open = { name, ...article }; showRemote = false; showRemoved = false;
+    open.removed = await getSetting(removedKey()) || [];
     await draw(); show('message', false); show('list', false); show('article');
     scrollTo(0, (state[name]?.at || 0) * (document.documentElement.scrollHeight - innerHeight));
 }
@@ -81,11 +87,21 @@ async function draw() {
     for (const a of text.querySelectorAll('a[href]')) if (!a.getAttribute('href').startsWith('#')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
     for (const t of text.querySelectorAll('table')) { const w = el('div', '', 'wide'); t.replaceWith(w); w.append(t); }
     text.querySelectorAll('mark').forEach(m => { m.tabIndex = 0; });
+    hidePen();
+    if (showRemoved) drawRemoved(text);
+    const away = await loadPictures(text);
+    show('removed', open.removed.length > 0);
+    $('removed-text').textContent = `You removed ${open.removed.length === 1 ? 'one part' : `${open.removed.length} parts`}.`;
+    $('show-removed').textContent = showRemoved ? 'Hide them' : 'Show what was removed';
+    show('remote', away > 0); $('remote-text').textContent = `${away === 1 ? 'One picture is' : `${away} pictures are`} still on the original website. Loading ${away === 1 ? 'it' : 'them'} contacts that site.`;
+    $('done').textContent = state[open.name]?.read ? 'Move back to To read' : 'Mark as read';
+}
+async function loadPictures(root) {
     let away = 0;
-    await Promise.all([...text.querySelectorAll('img')].map(async img => {
+    await Promise.all([...root.querySelectorAll('img')].map(async img => {
         if (img.dataset.local) {
             try {
-                const data = open.pictures?.[img.dataset.local];
+                const data = open.pictures?.[img.dataset.local] || open.removed.map(p => p.pictures?.[img.dataset.local]).find(Boolean);
                 if (open.pictures && !data) throw 0;
                 const u = URL.createObjectURL(data ? await (await fetch(data)).blob() : await localPicture(folder, img.dataset.local)); urls.push(u); img.src = u;
                 await img.decode().catch(() => {});
@@ -94,12 +110,52 @@ async function draw() {
         } else if (showRemote) { img.referrerPolicy = 'no-referrer'; img.src = img.dataset.remote; }
         else { away++; img.replaceWith(el('span', `[Picture on ${site(img.dataset.remote)}]`, 'soft')); }
     }));
-    show('remote', away > 0); $('remote-text').textContent = `${away === 1 ? 'One picture is' : `${away} pictures are`} still on the original website. Loading ${away === 1 ? 'it' : 'them'} contacts that site.`;
-    $('done').textContent = state[open.name]?.read ? 'Move back to To read' : 'Mark as read';
+    return away;
 }
-async function change(make, refusal) {
-    show('pen', false);
-    const keep = scrollY;
+
+// ---- Taking parts out, and bringing them back
+let showRemoved = false;
+const removedKey = () => `removed:${folderId}:${open.name}`;
+// Each removed part, faded, where it came from
+function drawRemoved(text) {
+    const order = rebuild(open.text, open.removed).map(x => x.id);
+    for (const piece of [...open.removed].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))) {
+        const at = placeOf(open.text, piece);
+        const next = [...text.querySelectorAll('[data-from]')].find(b => !b.closest('.ghost') && +b.dataset.from >= at);
+        const inList = next?.closest('li');
+        const ghost = el(inList ? 'li' : 'div', '', 'ghost');
+        const body = renderFile(piece.lines.join('\n'), 'removed.md').body;
+        ghost.append(...[...body.childNodes].map(n => document.importNode(n, true)));
+        ghost.querySelectorAll('[data-from]').forEach(e => { e.removeAttribute('data-from'); e.removeAttribute('data-to'); });
+        const back = el('button', 'Bring back', 'big'); back.onclick = () => bringBack([piece.id]); ghost.append(back);
+        if (inList) inList.before(ghost);
+        else { let top = next; while (top && top.parentElement !== text) top = top.parentElement; top ? top.before(ghost) : text.append(ghost); }
+    }
+}
+async function removeBlocks(blocks) {
+    const batch = crypto.randomUUID(); let taken;
+    const done = await change(t => {
+        const result = removeLines(t, blocks.map(b => [+b.dataset.from, +b.dataset.to]), open.removed);
+        taken = result.pieces.map(p => {
+            const used = [...renderFile(p.lines.join('\n'), 'removed.md').body.querySelectorAll('img[data-local]')].map(i => i.dataset.local);
+            return { ...p, id: crypto.randomUUID(), batch, pictures: Object.fromEntries(used.filter(u => open.pictures?.[u]).map(u => [u, open.pictures[u]])) };
+        });
+        return result.text;
+    }, 'I couldn\'t take that out, so I left it alone.', async () => { open.removed = [...open.removed, ...taken]; await putSetting(removedKey(), open.removed); });
+    if (done) toast('Removed.', 'Undo', () => bringBack(taken.map(p => p.id)));
+}
+async function bringBack(ids) {
+    const back = open.removed.filter(p => ids.includes(p.id));
+    if (!back.length) return;
+    await change(t => {
+        for (const p of back) if (open.pictures) Object.assign(open.pictures, p.pictures);
+        return back.reduce((text, p) => restore(text, p), t);
+    }, 'I couldn\'t put that back.', async () => { open.removed = open.removed.filter(p => !ids.includes(p.id)); await putSetting(removedKey(), open.removed); });
+}
+
+async function change(make, refusal, after) {
+    hidePen();
+    const keep = scrollY; let done = false;
     await navigator.locks.request('article-files', async () => {
         const now = await readArticle(folder, open.name);
         if (now?.raw !== open.raw) { if (!now) return toast('That file has gone from the folder.'); Object.assign(open, now); await draw(); scrollTo(0, keep); return toast('This file was changed somewhere else, so I\'ve loaded the new version. Try again.'); }
@@ -107,47 +163,140 @@ async function change(make, refusal) {
         if (!next) return toast(refusal);
         const written = await writeArticle(folder, open.name, open, next);
         if (!written) return toast('This web page was changed outside Article Saver, so I left it alone.');
-        Object.assign(open, written); await draw(); scrollTo(0, keep);
+        Object.assign(open, written);
+        await after?.(); await draw(); scrollTo(0, keep);
+        done = true;
         refreshPhoneCopy(open.name).catch(() => {});
     }).catch(e => { console.warn(e); toast(`That didn't save. Chrome said: ${e.message}`); });
+    return done;
 }
-let chosen = null, unmarking = null;
+let chosen = null, unmarking = null, active = null;
+function hidePen() { show('pen', false); show('brush', false); show('grip-a', false); show('grip-b', false); unmarking = active = null; }
 function placePen(r, label) {
-    $('pen').textContent = label; show('pen');
-    $('pen').style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - $('pen').offsetWidth / 2), innerWidth - $('pen').offsetWidth - 16)}px`;
-    $('pen').style.top = `${(r.bottom + 58 < innerHeight ? r.bottom + 10 : Math.max(8, r.top - 56)) + scrollY}px`;
+    $('pen').textContent = label || ''; show('pen', !!label); show('brush');
+    const wide = (label ? $('pen').offsetWidth + 6 : 0) + $('brush').offsetWidth;
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - wide / 2), innerWidth - wide - 16);
+    const top = (r.bottom + 70 < innerHeight ? r.bottom + 20 : Math.max(8, r.top - 66)) + scrollY;
+    $('pen').style.left = `${left}px`; $('brush').style.left = `${left + wide - $('brush').offsetWidth}px`;
+    $('pen').style.top = $('brush').style.top = `${top}px`;
 }
+const letterCount = s => s.replace(/\s+/g, '').length;
+const blockOf = node => (node.nodeType === 1 ? node : node.parentElement)?.closest('#text [data-from]');
 function checkSelection() {
     const s = getSelection();
-    if (!open || !s.rangeCount || s.isCollapsed || !$('text').contains(s.getRangeAt(0).commonAncestorContainer)) return show('pen', false);
+    if (!open || !s.rangeCount || s.isCollapsed || !$('text').contains(s.getRangeAt(0).commonAncestorContainer)) return hidePen();
     const range = s.getRangeAt(0); chosen = selectedPieces(range, $('text'));
-    if (!chosen.pieces.length && !chosen.refused) return show('pen', false);
-    unmarking = null; placePen(range.getBoundingClientRect(), 'Highlight');
+    // Pictures on their own have no words to select, but can still be removed
+    chosen.blocks = [...chosen.pieces.map(p => p.block), ...[...$('text').querySelectorAll('[data-from]')].filter(b => b.querySelector('img') && !b.textContent.trim() && range.intersectsNode(b))];
+    if (!chosen.blocks.length && !chosen.refused) return hidePen();
+    hidePen(); placePen(range.getBoundingClientRect(), chosen.pieces.length || chosen.refused ? 'Highlight' : '');
 }
-document.addEventListener('mouseup', e => { if (!e.target.closest?.('#pen, mark') || !getSelection().isCollapsed) setTimeout(checkSelection); });
+document.addEventListener('mouseup', e => { if (!dragging && (!e.target.closest?.('#pen, #brush, .grip, mark') || !getSelection().isCollapsed)) setTimeout(checkSelection); });
 document.addEventListener('keyup', e => { if (e.shiftKey || e.key === 'Shift') checkSelection(); });
-$('pen').addEventListener('mousedown', e => e.preventDefault());
+for (const id of ['pen', 'brush']) $(id).addEventListener('mousedown', e => e.preventDefault());
 const highlight = () => {
     if (!chosen || unmarking) return;
-    if (chosen.refused) { show('pen', false); return toast('Tables and code can\'t be highlighted yet.'); }
-    const pieces = chosen.pieces; getSelection().removeAllRanges();
+    if (chosen.refused) { hidePen(); return toast('Tables and code can\'t be highlighted yet.'); }
+    const pieces = chosen.pieces; if (!pieces.length) return; getSelection().removeAllRanges();
     return change(t => addHighlight(t, open.name, pieces), 'I couldn\'t match that bit to the file for certain, so I left it alone. Try a slightly different selection.');
 };
 $('pen').onclick = () => unmarking ? unmark(unmarking) : highlight();
+$('brush').onclick = () => {
+    if (active) return removeBlocks([active.block]);
+    if (chosen.refused) { hidePen(); return toast('Tables and code can\'t be removed yet.'); }
+    const blocks = chosen.blocks; getSelection().removeAllRanges();
+    return removeBlocks(blocks);
+};
 document.addEventListener('keydown', e => { if (e.key === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('pen').classList.contains('hidden')) { e.preventDefault(); highlight(); } });
-function offerUnmark(m) { unmarking = m; placePen(m.getBoundingClientRect(), 'Remove highlight'); }
+
+// A highlight that's been clicked: a handle at each end, and buttons to take it off or take the paragraph out
+function offerUnmark(m) {
+    const block = blockOf(m); if (!block) return;
+    hidePen(); unmarking = m; active = { block, mark: m, index: [...block.querySelectorAll('mark')].indexOf(m) };
+    const rects = m.getClientRects(), first = rects[0], last = rects[rects.length - 1];
+    for (const [id, x, r] of [['grip-a', first.left, first], ['grip-b', last.right, last]]) {
+        show(id); const g = $(id);
+        g.style.left = `${x}px`; g.style.top = `${r.top + scrollY}px`; g.style.height = `${r.height}px`;
+    }
+    placePen(m.getBoundingClientRect(), 'Remove highlight');
+}
 function unmark(m) {
-    unmarking = null;
-    const block = m.closest('[data-from]'); if (!block) return;
-    const index = [...block.querySelectorAll('mark')].indexOf(m);
+    const { block, index } = active || {}; hidePen();
+    if (!block) return;
     change(t => removeHighlight(t, open.name, block, index), 'I couldn\'t find that highlight in the file for certain, so I left it alone.');
+}
+// Where something sits in a paragraph, counted in characters of its words
+function offsetIn(block, node, offset) {
+    let n = 0;
+    for (const t of textNodes(block)) { if (t === node) return n + offset; n += t.length; }
+    return -1;
+}
+function pointIn(block, at) {
+    for (const t of textNodes(block)) { if (at <= t.length) return [t, at]; at -= t.length; }
+    const last = textNodes(block).at(-1); return [last, last.length];
+}
+let dragging = null;
+for (const end of ['a', 'b']) $(`grip-${end}`).addEventListener('pointerdown', e => {
+    if (!active) return;
+    e.preventDefault();
+    const { block, mark } = active, inside = textNodes(mark), words = textNodes(block).map(t => t.data).join('');
+    const from = offsetIn(block, inside[0], 0), to = offsetIn(block, inside.at(-1), inside.at(-1).length);
+    dragging = { end, block, mark, words, was: [from, to], now: [from, to] };
+    mark.classList.add('dragging'); getSelection().setBaseAndExtent(...pointIn(block, from), ...pointIn(block, to));
+    for (const id of ['pen', 'brush', 'grip-a', 'grip-b']) $(id).style.pointerEvents = 'none';
+});
+document.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const caret = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (!caret || !dragging.block.contains(caret.startContainer)) return;
+    let at = offsetIn(dragging.block, caret.startContainer, caret.startOffset);
+    if (at < 0) return;
+    // Whole words only, so a shaky hand still gets a clean edge
+    const w = dragging.words;
+    if (dragging.end === 'a') while (at > 0 && !/\s/.test(w[at - 1])) at--;
+    else while (at < w.length && !/\s/.test(w[at])) at++;
+    const [from, to] = dragging.now, next = dragging.end === 'a' ? [at, to] : [from, at];
+    if (!w.slice(...next).trim() || next[0] >= next[1]) return;
+    dragging.now = next;
+    getSelection().setBaseAndExtent(...pointIn(dragging.block, next[0]), ...pointIn(dragging.block, next[1]));
+    const g = $(`grip-${dragging.end}`), r = getSelection().getRangeAt(0).getClientRects(), edge = dragging.end === 'a' ? r[0] : r[r.length - 1];
+    if (edge) { g.style.left = `${dragging.end === 'a' ? edge.left : edge.right}px`; g.style.top = `${edge.top + scrollY}px`; }
+});
+document.addEventListener('pointerup', async () => {
+    if (!dragging) return;
+    const { block, mark, words, was, now } = dragging, { index } = active;
+    mark.classList.remove('dragging'); getSelection().removeAllRanges();
+    for (const id of ['pen', 'brush', 'grip-a', 'grip-b']) $(id).style.pointerEvents = '';
+    setTimeout(() => { dragging = null; });
+    if (now[0] === was[0] && now[1] === was[1]) return offerUnmark(mark);
+    const from = letterCount(words.slice(0, now[0])), to = letterCount(words.slice(0, now[1]));
+    const done = await change(t => { const bare = removeHighlight(t, open.name, block, index); return bare && addHighlight(bare, open.name, [{ block, from, to }]); }, 'I couldn\'t move that highlight for certain, so I left it as it was.');
+    if (done) reopen(block, from);
+});
+// After a redraw, picks up the highlight that covers this spot, so its handles stay
+function reopen({ dataset }, letter) {
+    const block = $('text').querySelector(`[data-from="${dataset.from}"][data-to="${dataset.to}"]`);
+    const mark = [...block?.querySelectorAll('mark') || []].find(m => letterCount(textNodes(block).map(t => t.data).join('').slice(0, offsetIn(block, textNodes(m).at(-1), textNodes(m).at(-1).length))) > letter);
+    if (mark) offerUnmark(mark);
 }
 $('text').addEventListener('click', e => {
     const note = e.target.closest('a[href^="#"]');
     if (note) { e.preventDefault(); document.getElementById(decodeURIComponent(note.getAttribute('href').slice(1)))?.scrollIntoView({ block: 'center' }); return; }
-    const m = e.target.closest('mark'); if (m && getSelection().isCollapsed && !e.target.closest('a')) offerUnmark(m);
+    const m = e.target.closest('mark'); if (m && e.detail < 2 && getSelection().isCollapsed && !e.target.closest('a, .ghost')) offerUnmark(m);
+});
+// Double-click highlights the whole paragraph
+$('text').addEventListener('mousedown', e => { if (e.detail > 1) e.preventDefault(); });
+$('text').addEventListener('dblclick', async e => {
+    const block = blockOf(e.target);
+    if (!block || e.target.closest('a, pre, table, .ghost, button')) return;
+    e.preventDefault(); getSelection().removeAllRanges();
+    const to = letterCount(textNodes(block).map(t => t.data).join(''));
+    if (!to) return setTimeout(() => { hidePen(); chosen = { pieces: [], blocks: [block], refused: false }; placePen(block.getBoundingClientRect(), ''); });
+    if (await change(t => addHighlight(t, open.name, [{ block, from: 0, to }]), 'I couldn\'t match that paragraph to the file for certain, so I left it alone.')) reopen(block, 0);
 });
 $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('mark')) { e.preventDefault(); offerUnmark(e.target); $('pen').focus(); } });
+$('show-removed').onclick = async () => { showRemoved = !showRemoved; const keep = scrollY; await draw(); scrollTo(0, keep); };
+addEventListener('resize', hidePen);
 
 $('done').onclick = async () => { const read = !state[open.name]?.read; await remember(open.name, { read }); if (read) location.hash = ''; else { await draw(); toast('Back in To read.'); } };
 $('load-remote').onclick = async () => { showRemote = true; await draw(); };
@@ -164,7 +313,7 @@ addEventListener('scroll', () => { if (!open) return; clearTimeout(scrollTimer);
 const SIZES = [16, 18, 20, 22, 25, 28, 32, 38, 46];
 let size = Math.min(SIZES.length - 1, Math.max(0, +(localStorage.getItem('text-size') ?? 2)));
 function setSize(by) { size = Math.min(SIZES.length - 1, Math.max(0, size + by)); localStorage.setItem('text-size', size); document.documentElement.style.setProperty('--text', `${SIZES[size]}px`); $('smaller').disabled = size === 0; $('bigger').disabled = size === SIZES.length - 1; }
-$('smaller').onclick = () => setSize(-1); $('bigger').onclick = () => setSize(1); setSize(0);
+$('smaller').onclick = () => { hidePen(); setSize(-1); }; $('bigger').onclick = () => { hidePen(); setSize(1); }; setSize(0);
 
 // ---- Settings
 async function drawSettings() {
@@ -200,7 +349,7 @@ $('set-folder-button').onclick = async () => { location.href = 'save.html?change
 
 // ---- Moving between them
 async function route() {
-    if (open) { clearTimeout(scrollTimer); open = null; show('pen', false); getSelection().removeAllRanges(); }
+    if (open) { clearTimeout(scrollTimer); open = null; hidePen(); getSelection().removeAllRanges(); }
     const name = decodeURIComponent(location.hash.slice(1));
     if (name) return openArticle(name);
     await loadList();
