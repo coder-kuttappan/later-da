@@ -4,3 +4,4 @@ dist-next/
 dist-test/
 test-output/
 *.pem
+store/*.zip

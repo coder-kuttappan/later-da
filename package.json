@@ -8,7 +8,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs --test && node --test --test-concurrency=4 tests/*.test.mjs",
-    "release": "node build.mjs --release"
+    "release": "node build.mjs --release",
+    "store": "node build.mjs --release && node store/build.mjs"
   },
   "devDependencies": {
     "@mozilla/readability": "0.6.0",
