@@ -1,0 +1,95 @@
+// Runs the real extension in a throwaway browser, saving into a private browser folder. Never touches real files.
+import { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, readdir, readFile as readDisk } from 'node:fs/promises';
+import { tmpdir, homedir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+async function browserPath() {
+    if (process.env.CHROMIUM) return process.env.CHROMIUM;
+    const cache = join(homedir(), 'Library/Caches/ms-playwright');
+    const dir = (await readdir(cache)).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
+    const app = join(cache, dir, 'chrome-mac-arm64');
+    const name = (await readdir(app)).find(f => f.endsWith('.app'));
+    return join(app, name, 'Contents/MacOS', name.replace('.app', ''));
+}
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP4z8CABzGMSjNgCRYAt8pjnQuW3PMAAAAASUVORK5CYII=', 'base64');
+export const words = n => `Paragraph ${n} says something that only paragraph ${n} says, and it goes on for long enough that any sensible reader would call it part of the article. It has a second sentence, too.`;
+const paras = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `<p>${words(a + i)}</p>`).join('\n');
+const page = (title, body, head = '') => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${head}</head><body><nav><a href="/">Home</a></nav><article><h1>${title}</h1>${body}</article><footer>Contact</footer></body></html>`;
+const pages = {
+    '/plain': page('Plain article', paras(1, 6)),
+    '/title': page('He said: &quot;It\'s 50% / done&quot; #1?', paras(1, 6)),
+    '/lazy': page('Lazy pictures', `${paras(1, 3)}
+        <p><img class="lazy" width="600" height="400" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="/pic/one.jpg" alt="First [photo]"></p>${paras(4, 5)}
+        <p><img width="600" height="400" src="/pic/placeholder.png" data-srcset="/pic/small 400w, /pic/two?url=x.jpg&amp;w=1200 1200w, /pic/huge 5000w" alt="Second"></p>${paras(6, 7)}
+        <p><img width="600" height="400" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Third"><noscript><img src="/pic/three" alt="Third"></noscript></p>${paras(8, 9)}
+        <p><img width="600" height="400" src="/missing.png" alt="Gone"></p>${paras(10, 11)}`),
+    '/rich': page('Rich article', `${paras(1, 3)}<h2>A table</h2><table><tr><th>Name</th><th>Amount</th></tr><tr><td>Tea | coffee</td><td>$5</td></tr></table>${paras(4, 5)}
+        <pre><code class="language-js">if (a &lt; b) {\n    run("&lt;% x %&gt;");\n}</code></pre>${paras(6, 7)}<pre><code class="language-dataviewjs">dv.pages()</code></pre>
+        <p>Compare 1 &lt; 2 and write &lt;iframe src="https://evil.example"&gt; in #prose, or [[a link]] and ==this==. ${words(20)}</p>
+        <ul><li>First thing in the list</li><li>Second thing in the list</li></ul>${paras(8, 9)}`),
+    '/evil': page('Evil article', `${paras(1, 4)}<p onclick="window.pwned=1">${words(21)} <a href="javascript:window.pwned=1">bad link</a> <a href="obsidian://open?vault=x">app link</a></p>
+        <img src="x" onerror="window.pwned=1"><iframe src="https://evil.example/"></iframe><form action="https://evil.example"><input name="q"></form><svg onload="window.pwned=1"></svg>
+        <p><img src="http://192.168.1.1/logo.png" width="500" height="300" alt="router"></p>${paras(5, 8)}<script>window.ran = (window.ran || 0) + 1</script>`),
+    '/pagination': `<!doctype html><html><head><title>Three Cases</title></head><body><main class="main"><article><header><h1>Three Cases</h1></header><div class="article-body pagination-first">${paras(1, 6)}</div></article></main></body></html>`,
+    '/postlist': page('Post list', `<div class="section-content">${paras(1, 3)}<ul class="postList"><li class="graf--li">Lack of mentorship for new writers and editors</li><li class="graf--li">No editor or position specific to the web</li></ul>${paras(4, 6)}</div>`),
+    '/author': page('Author photo', `${paras(1, 3)}<p><img src="/pic/author/portrait-425.jpg" width="425" height="300" alt="Portrait"></p>${paras(4, 6)}`),
+    '/shortlist': page('Short list', `${paras(1, 7)}<ul><li>Two cups of rice</li><li>Salt</li></ul>${paras(8, 9)}`),
+    '/cover': page('Cover picture', `<p><img src="/pic/cover.jpg" width="725" height="480" alt="Cover"></p>${paras(1, 6)}`, '<meta property="og:image" content="/pic/cover.jpg">'),
+    '/short': '<!doctype html><title>Menu</title><nav><a href="/">Home</a></nav>',
+};
+let server, base, worker, profile;
+export let context, home;
+before(async () => {
+    server = createServer((req, res) => {
+        const path = req.url.split('?')[0];
+        if (path.startsWith('/pic/')) { res.setHeader('content-type', 'application/octet-stream'); return res.end(PNG); }
+        res.statusCode = pages[path] ? 200 : 404;
+        res.setHeader('content-type', 'text/html'); res.end(pages[path] || 'no');
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    base = `http://127.0.0.1:${server.address().port}`;
+    profile = await mkdtemp(join(tmpdir(), 'article-saver-test-'));
+    const ext = new URL('../dist-test', import.meta.url).pathname;
+    context = await chromium.launchPersistentContext(profile, { executablePath: await browserPath(), headless: false, timeout: 20000, args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
+    context.setDefaultTimeout(10000);
+    // The manifest's fixed key decides the extension's address
+    const { key } = JSON.parse(await readDisk(`${ext}/manifest.json`));
+    const id = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32).replace(/./g, c => String.fromCharCode(97 + parseInt(c, 16)));
+    home = `chrome-extension://${id}/save.html`;
+    const p = await context.newPage();
+    for (let i = 0; ; i++) try { await p.goto(home); break; } catch (e) { if (i > 20) throw e; await new Promise(r => setTimeout(r, 250)); }
+    await p.evaluate(setFolder, 'one');
+    for (let i = 0; !(worker = context.serviceWorkers()[0]); i++) { if (i > 40) throw new Error('the background part never started'); await new Promise(r => setTimeout(r, 250)); }
+    await p.close();
+});
+after(async () => { await context?.close(); server?.close(); if (profile) await rm(profile, { recursive: true, force: true }); });
+
+export async function setFolder(name) {
+    const root = await navigator.storage.getDirectory();
+    const handle = name && await root.getDirectoryHandle(name, { create: true });
+    await new Promise((ok, no) => {
+        const r = indexedDB.open('article-saver', 1);
+        r.onsuccess = () => { const tx = r.result.transaction('settings', 'readwrite'); const s = tx.objectStore('settings'); handle ? s.put(handle, 'folder') : s.delete('folder'); s.put(name || '', 'folderId'); tx.oncomplete = () => { r.result.close(); ok(); }; tx.onerror = no; };
+    });
+}
+export async function press(path) {
+    const tab = await context.newPage();
+    await tab.goto(base + path, { waitUntil: 'load' });
+    const before = await tab.content();
+    const opened = context.waitForEvent('page');
+    await worker.evaluate(async url => { const [t] = await chrome.tabs.query({ url: url + '*' }); chrome.action.onClicked.dispatch(t); }, base + path);
+    const saver = await opened;
+    await saver.waitForFunction(() => /^(?!Reading|Getting)./.test(document.getElementById('status')?.textContent || ''), null, { timeout: 10000 });
+    assert.equal(await tab.content(), before, 'the live page was changed');
+    await tab.close();
+    const text = await saver.locator('main').innerText();
+    return { saver, text, name: await saver.locator('#detail').innerText().catch(() => '') };
+}
+export const readFile = (p, name, dir = 'one') => p.evaluate(async ([n, d]) => (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(d)).getFileHandle(n)).getFile()).text(), [name, dir]);
+export const list = (p, sub, dir = 'one') => p.evaluate(async ([s, d]) => { let f = await (await navigator.storage.getDirectory()).getDirectoryHandle(d); if (s) f = await f.getDirectoryHandle(s); const out = []; for await (const k of f.keys()) out.push(k); return out.sort(); }, [sub, dir]);
+
