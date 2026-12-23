@@ -37,3 +37,12 @@ test('the cover picture stays in the article', async () => {
     const { saver, name } = await press('/cover');
     assert.match(await readFile(saver, name), /!\[Cover\]\(images\//);
 });
+test('two articles that share an official address are both kept', async () => {
+    const a = await press('/same-a'), b = await press('/same-b');
+    assert.deepEqual([a.name, b.name], ['First of two.md', 'Second of two.md']);
+    assert.ok((await readFile(b.saver, a.name)).includes(words(1)) && (await readFile(b.saver, b.name)).includes(words(11)));
+});
+test('footnotes come through with nothing added', async () => {
+    const { saver, name } = await press('/footnotes'); const md = await readFile(saver, name);
+    assert.ok(md.includes('The first note.') && !md.includes('keep.') && !md.includes('\u2063'), md);
+});

@@ -29,6 +29,14 @@ test('with no folder the article waits, and is saved later', async () => {
     await next.saver.waitForFunction(() => /Also saved 1 earlier article/.test(document.getElementById('notes')?.textContent));
     assert.deepEqual((await list(next.saver, '', 'three')).filter(n => n.endsWith('.md')), ['Author photo.md', 'Post list.md']);
 });
+test('closing the tab while pictures download loses nothing', async () => {
+    const { saver } = await press('/slow', false);
+    await saver.waitForFunction(() => /Getting/.test(document.getElementById('status')?.textContent));
+    await saver.close();
+    const next = await press('/title');
+    await next.saver.waitForFunction(() => /Also saved 1 earlier article/.test(document.getElementById('notes')?.textContent));
+    assert.ok((await list(next.saver, '', 'three')).includes('Slow picture.md'));
+});
 test('a lapsed permission asks for one click, then saves', async () => {
     await context.addInitScript(() => {
         let ok = false;
@@ -39,4 +47,13 @@ test('a lapsed permission asks for one click, then saves', async () => {
     assert.match(text, /Chrome wants a yes/);
     await saver.click('#allow');
     await saver.waitForFunction(() => document.getElementById('status')?.textContent === 'Saved');
+});
+test('allowing in several waiting tabs makes one file each', async () => {
+    const a = await press('/same-a'), b = await press('/same-b');
+    for (const { saver } of [a, b]) {
+        await saver.click('#allow');
+        await saver.waitForFunction(() => document.getElementById('status')?.textContent === 'Saved');
+    }
+    await a.saver.waitForFunction(() => /Also saved/.test(document.getElementById('notes')?.textContent));
+    assert.deepEqual((await list(b.saver, '', 'three')).filter(n => n.includes('of two')), ['First of two.md', 'Second of two.md']);
 });

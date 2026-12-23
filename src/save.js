@@ -32,7 +32,10 @@ async function canWrite() {
 
 // Saving the same article again updates its earlier record, so it can update its own file
 async function mergeEarlier() {
-    const earlier = (await allArticles()).find(r => r.id !== record.id && r.article?.source === record.article.source);
+    // Some sites give different articles the same official address. A different headline means a different article.
+    const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const sameTitle = r => plain(r.article.title) === plain(record.article.title);
+    const earlier = (await allArticles()).find(r => r.id !== record.id && r.article?.source === record.article.source && sameTitle(r));
     if (!earlier) return;
     const old = record.id;
     // A much shorter copy usually means a paywall or a half-loaded page. Keep both.
@@ -43,13 +46,21 @@ async function mergeEarlier() {
     history.replaceState(null, '', `?id=${record.id}`);
 }
 
+// Another of these tabs may have saved this article already, so take its word on which file it's in
+async function catchUp() {
+    const stored = await getArticle(record.id);
+    if (stored) { record.file = stored.file; record.pictures = stored.pictures; }
+}
+
 async function save() {
     buttons(); $('notes').replaceChildren();
+    await catchUp();
+    // Until the file is written it counts as waiting, so closing this tab early loses nothing
+    record.status = 'waiting'; await putArticle(record);
     await loadFolder();
     if (!await canWrite()) {
-        record.status = 'waiting'; await putArticle(record);
         if (!folder) { status('Where should your articles go?', 'Pick a folder once and every article goes there. The article is safe here while you choose.'); buttons('choose'); say('Pick a folder. I\'ll wait.'); }
-        else { status('Chrome wants a yes from you', `Chrome asks this again after it restarts. Press the button, then choose Allow, and I'll save into "${folder.name}".`); buttons('allow'); say('One click. It\'s Chrome\'s rule, not mine.'); }
+        else { status('Chrome wants a yes from you', `Chrome sometimes asks this again. Press the button, then choose Allow, and I'll save into "${folder.name}".`); buttons('allow'); say('One click. It\'s Chrome\'s rule, not mine.'); }
         return;
     }
     status('Getting the pictures...');
@@ -57,6 +68,7 @@ async function save() {
         const result = await collect(record, (n, all) => { $('status').textContent = `Getting the pictures... ${n} of ${all}`; });
         // One save at a time, even with several of these tabs open
         const reason = await navigator.locks.request('article-files', async () => {
+            await catchUp();
             const r = await saveFiles(record, folder, folderId, result.got);
             record.status = 'saved'; await putArticle(record);
             return r;

@@ -38,13 +38,10 @@ function runDefuddle(html, url, debug) {
     const engine = new Defuddle(doc, { url, useAsync: false, debug, includeReplies: false });
     engine._removeCoverImage = () => ''; // it normally takes the cover picture out of the article
     const result = engine.parse();
-    const body = parse(result.content || '');
+    const body = parse((result.content || '').replaceAll(LIST_END, ''));
     for (const img of body.querySelectorAll('img')) {
         const real = swapped.get(img.getAttribute('src'));
         if (real) img.setAttribute('src', real);
-    }
-    for (const li of body.querySelectorAll('li')) for (const t of [...li.childNodes]) {
-        if (t.nodeType === 3 && t.data.includes(LIST_END)) t.data = t.data.replace(LIST_END, '');
     }
     return { result, body: body.body };
 }

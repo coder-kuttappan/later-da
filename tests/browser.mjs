@@ -40,13 +40,18 @@ const pages = {
     '/author': page('Author photo', `${paras(1, 3)}<p><img src="/pic/author/portrait-425.jpg" width="425" height="300" alt="Portrait"></p>${paras(4, 6)}`),
     '/shortlist': page('Short list', `${paras(1, 7)}<ul><li>Two cups of rice</li><li>Salt</li></ul>${paras(8, 9)}`),
     '/cover': page('Cover picture', `<p><img src="/pic/cover.jpg" width="725" height="480" alt="Cover"></p>${paras(1, 6)}`, '<meta property="og:image" content="/pic/cover.jpg">'),
+    '/same-a': page('First of two', paras(1, 6), '<link rel="canonical" href="/same">'),
+    '/same-b': page('Second of two', paras(11, 16), '<link rel="canonical" href="/same">'),
+    '/footnotes': page('Footnotes', `${paras(1, 5)}<p>${words(30)}<sup id="fnref1"><a href="#fn1">1</a></sup></p><ol class="footnotes"><li id="fn1"><p>The first note.</p></li><li id="fn2"><p>Another note</p></li></ol>`),
+    '/slow': page('Slow picture', `${paras(1, 3)}<p><img src="/pic/slow" width="600" height="400" alt="Slow"></p>${paras(4, 6)}`),
     '/short': '<!doctype html><title>Menu</title><nav><a href="/">Home</a></nav>',
 };
-let server, base, worker, profile;
-export let context, home;
+let server, worker, profile;
+export let context, home, base;
 before(async () => {
     server = createServer((req, res) => {
         const path = req.url.split('?')[0];
+        if (path === '/pic/slow') return void setTimeout(() => { res.end(PNG); }, 2500);
         if (path.startsWith('/pic/')) { res.setHeader('content-type', 'application/octet-stream'); return res.end(PNG); }
         res.statusCode = pages[path] ? 200 : 404;
         res.setHeader('content-type', 'text/html'); res.end(pages[path] || 'no');
@@ -54,7 +59,7 @@ before(async () => {
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${server.address().port}`;
     profile = await mkdtemp(join(tmpdir(), 'article-saver-test-'));
-    const ext = new URL('../dist-test', import.meta.url).pathname;
+    const ext = new URL(`../${process.env.EXT || 'dist-test'}`, import.meta.url).pathname;
     context = await chromium.launchPersistentContext(profile, { executablePath: await browserPath(), headless: false, timeout: 20000, args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
     context.setDefaultTimeout(10000);
     // The manifest's fixed key decides the extension's address
@@ -77,13 +82,14 @@ export async function setFolder(name) {
         r.onsuccess = () => { const tx = r.result.transaction('settings', 'readwrite'); const s = tx.objectStore('settings'); handle ? s.put(handle, 'folder') : s.delete('folder'); s.put(name || '', 'folderId'); tx.oncomplete = () => { r.result.close(); ok(); }; tx.onerror = no; };
     });
 }
-export async function press(path) {
+export async function press(path, finish = true) {
     const tab = await context.newPage();
     await tab.goto(base + path, { waitUntil: 'load' });
     const before = await tab.content();
     const opened = context.waitForEvent('page');
     await worker.evaluate(async url => { const [t] = await chrome.tabs.query({ url: url + '*' }); chrome.action.onClicked.dispatch(t); }, base + path);
     const saver = await opened;
+    if (!finish) { await tab.close(); return { saver }; }
     await saver.waitForFunction(() => /^(?!Reading|Getting)./.test(document.getElementById('status')?.textContent || ''), null, { timeout: 10000 });
     assert.equal(await tab.content(), before, 'the live page was changed');
     await tab.close();
