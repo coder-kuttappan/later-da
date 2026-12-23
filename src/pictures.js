@@ -75,7 +75,7 @@ export async function collect(record, onProgress = () => {}) {
         while (next < urls.length) {
             const url = urls[next++];
             if (await getPicture(record.id, url)) got.push(url);
-            else if (!allowed(url, record.page.url)) failed.push(url);
+            else if (!allowed(url, record.pageUrl)) failed.push(url);
             else try {
                 await putPicture({ article: record.id, url, ...await download(url) });
                 got.push(url);

@@ -23,3 +23,14 @@ test('without picture access the text still saves, with links and an offer to ge
     assert.ok(await saver.isVisible('#pictures') && await saver.isVisible('#pictures-all'));
     assert.equal([...(await b.readFile(saver, 'Lazy pictures.md')).matchAll(/!\[[^\]]*\]\(http/g)].length, 4);
 });
+test('first run: choose a folder, hear about pictures, skip, ready', async () => {
+    const p = await b.context.newPage(); await b.useFolder('');
+    await p.addInitScript(() => { window.showDirectoryPicker = async o => { window.asked = o; return (await navigator.storage.getDirectory()).getDirectoryHandle('Saved Articles', { create: true }); }; });
+    const shot = async n => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/first-${n}.png` }); };
+    await p.setViewportSize({ width: 1000, height: 720 }); await p.goto(b.home.replace('offscreen.html', 'save.html?welcome=1')); await p.locator('#how-to').waitFor();
+    assert.match(await p.locator('main').innerText(), /Where should your articles live/); await shot(1);
+    await p.click('#choose'); await p.locator('#skip').waitFor(); assert.equal((await p.evaluate(() => window.asked)).startIn, 'documents');
+    assert.match(await p.locator('main').innerText(), /read and change all your data/); await shot(2);
+    await p.click('#skip'); await p.waitForFunction(() => /ready/.test(document.getElementById('status').textContent)); await shot(3);
+    await p.click('#read'); await p.waitForURL(/reader\.html/); await p.locator('#empty').waitFor(); await shot(4);
+});

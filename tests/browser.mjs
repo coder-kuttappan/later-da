@@ -93,16 +93,18 @@ export async function press(path, finish = true) {
     await tab.goto(base + path, { waitUntil: 'load' });
     const before = await tab.content();
     await worker.evaluate(async url => { const t = (await chrome.tabs.query({ url: url + '*' })).filter(t => t.url === url).sort((a, b) => a.id - b.id).at(-1); chrome.action.onClicked.dispatch(t); }, base + path);
+    if (finish === 'twice') await worker.evaluate(async url => { const t = (await chrome.tabs.query({ url: url + '*' })).find(t => t.url === url); chrome.action.onClicked.dispatch(t); chrome.action.onClicked.dispatch(t); }, base + path);
     if (!finish) return { tab, saver: probe };
     await tab.waitForFunction(() => { const c = [...document.documentElement.children].at(-1)?.shadowRoot?.querySelector('strong'); return c && c.textContent !== 'Saving...'; }, null, { timeout: 8000 });
     const text = await tab.locator('.card').innerText();
     assert.equal(await tab.evaluate(() => { const c = document.documentElement.cloneNode(true); c.lastElementChild.remove(); return '<!DOCTYPE html>' + c.outerHTML; }), before, 'the live page was changed');
     const url = base + path;
-    const record = await probe.evaluate(url => new Promise(ok => { const r = indexedDB.open('article-saver', 1); r.onsuccess = () => { const q = r.result.transaction('articles').objectStore('articles').getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.filter(a => a.page.url === url).sort((a, b) => b.savedAt - a.savedAt).map(a => ({ id: a.id, file: a.file, status: a.status }))[0]); }; }; }), url);
+    const record = await probe.evaluate(url => new Promise(ok => { const r = indexedDB.open('article-saver', 1); r.onsuccess = () => { const q = r.result.transaction('articles').objectStore('articles').getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.filter(a => a.pageUrl === url).sort((a, b) => b.savedAt - a.savedAt).map(a => ({ id: a.id, file: a.file, status: a.status }))[0]); }; }; }), url);
     return { tab, saver: probe, text, id: record?.id, status: record?.status, name: record?.file?.name };
 }
 export const setSetting = (k, v) => probe.evaluate(([k, v]) => new Promise(ok => { const r = indexedDB.open('article-saver', 1); r.onsuccess = () => { const t = r.result.transaction('settings', 'readwrite'); t.objectStore('settings').put(v, k); t.oncomplete = () => { r.result.close(); ok(); }; }; }), [k, v]);
 export const writeFile = (name, text, dir = 'one') => probe.evaluate(async ([n, t, d]) => { const f = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(d, { create: true })).getFileHandle(n, { create: true }); const w = await f.createWritable(); await w.write(t); await w.close(); }, [name, text, dir]);
+export const pressTab = tab => worker.evaluate(tab => { chrome.action.onClicked.dispatch(tab); }, tab);
 export const useFolder = name => probe.evaluate(setFolder, name);
 export const readFile = (p, name, dir = 'one') => p.evaluate(async ([n, d]) => (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(d)).getFileHandle(n)).getFile()).text(), [name, dir]);
 export const list = (p, sub, dir = 'one') => p.evaluate(async ([s, d]) => { let f = await (await navigator.storage.getDirectory()).getDirectoryHandle(d); for (const x of (s || '').split('/').filter(Boolean)) f = await f.getDirectoryHandle(x); const out = []; for await (const k of f.keys()) out.push(k); return out.sort(); }, [sub, dir]);

@@ -21,8 +21,25 @@ async function run(store, mode, action) {
 export const getArticle = id => run('articles', 'readonly', s => s.get(id));
 export const allArticles = () => run('articles', 'readonly', s => s.getAll());
 export const putArticle = a => run('articles', 'readwrite', s => s.put(a));
-export const deleteArticle = id => run('articles', 'readwrite', s => s.delete(id));
+// The copy of the page is big, so it's kept apart from the article and only read when needed
+export const putPage = (id, page) => run('pictures', 'readwrite', s => s.put({ article: id, url: '#page', page }));
+export const getPage = async id => (await run('pictures', 'readonly', s => s.get([id, '#page'])))?.page;
+export async function deleteArticle(id) {
+    await run('pictures', 'readwrite', s => s.delete(IDBKeyRange.bound([id], [id, []])));
+    await run('articles', 'readwrite', s => s.delete(id));
+}
+// The first version kept the page inside the article
+export async function slimDown() {
+    if (await getSetting('slim')) return;
+    for (const id of await run('articles', 'readonly', s => s.getAllKeys())) {
+        const { page, ...rest } = await getArticle(id) || {};
+        if (page) { await putPage(id, page); await putArticle({ ...rest, pageUrl: page.url }); }
+    }
+    await putSetting('slim', true);
+}
 export const getPicture = (article, url) => run('pictures', 'readonly', s => s.get([article, url]));
 export const putPicture = p => run('pictures', 'readwrite', s => s.put(p));
 export const getSetting = k => run('settings', 'readonly', s => s.get(k));
+// Reads and writes in one step, so two tabs can't undo each other's changes
+export const changeSetting = (k, change) => run('settings', 'readwrite', s => { const r = s.get(k); r.onsuccess = () => s.put(change(r.result), k); return r; });
 export const putSetting = (k, v) => run('settings', 'readwrite', s => s.put(v, k));

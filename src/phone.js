@@ -1,5 +1,5 @@
 // One file per article, with the pictures inside, for phones and for sending to people.
-import { getSetting } from './db.js';
+import { getSetting, putSetting, changeSetting } from './db.js';
 import { readText, write } from './files.js';
 import { renderFile, localPicture } from './render.js';
 
@@ -39,7 +39,15 @@ ${body.innerHTML}</main></body></html>`;
 export async function refreshPhoneCopy(name) {
     const phone = await getSetting('phoneFolder'), folder = await getSetting('folder');
     if (!phone || !name) return false;
-    if (await phone.queryPermission({ mode: 'readwrite' }) !== 'granted') return false;
+    if (await phone.queryPermission({ mode: 'readwrite' }) !== 'granted') {
+        await changeSetting('phoneMissed', list => [...new Set([...(list || []), name])]);
+        return false;
+    }
     await write(phone, name.replace(/\.md$/, '.html'), await onePage(folder, name));
     return true;
+}
+// Copies that were missed while Chrome wanted the folder allowed again
+export async function catchUpPhone() {
+    const names = await getSetting('phoneMissed') || []; await putSetting('phoneMissed', []);
+    for (const n of names) await refreshPhoneCopy(n).catch(e => console.warn('No phone copy', n, e));
 }

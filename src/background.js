@@ -1,5 +1,5 @@
 // The button. On an article it saves; on a blank tab it opens the reader.
-import { putArticle } from './db.js';
+import { putArticle, putPage } from './db.js';
 
 const page = path => chrome.runtime.getURL(path);
 const BLANK = /^(about:blank|(chrome|edge|brave|vivaldi|opera):\/\/(newtab|new-tab-page|startpage|vivaldi-webui\/startpage).*)$/;
@@ -20,7 +20,8 @@ async function press(tab) {
 
     await card(tab.id, { state: 'saving' });
     const id = crypto.randomUUID();
-    await putArticle({ id, captured: today(), savedAt: Date.now(), status: 'new', page: copy });
+    await putArticle({ id, captured: today(), savedAt: Date.now(), status: 'new', pageUrl: copy.url });
+    await putPage(id, copy);
     let result = await ask({ type: 'save', id, tab: tab.id });
     // Pictures on the article's own site: the page may fetch those without any extra permission
     const own = (result.blocked || []).filter(u => new URL(u).origin === new URL(copy.url).origin);

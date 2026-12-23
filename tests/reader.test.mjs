@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { context, home, words, press, readFile, writeFile, list, probe } from './browser.mjs';
+import { context, home, press, pressTab, readFile, writeFile, probe } from './browser.mjs';
 const url = () => home.replace('offscreen', 'reader');
 async function read(name) { const p = await context.newPage(); await p.goto(`${url()}#${encodeURIComponent(name)}`); await p.locator('#article').waitFor(); return p; }
 // Selects from the first use of one bit of text to the end of another, then presses Highlight
@@ -38,7 +38,7 @@ test('highlights go into the file and survive saving again', async () => {
     const marked = await readFile(probe, name);
     assert.equal(marked.replaceAll('==', ''), start.replaceAll('==', ''), 'only highlight marks may change');
     const again = await press('/marks'); assert.match(again.text, /Already saved/); assert.equal(await readFile(probe, name), marked);
-    for (let n = 5; n > 0; n--) { await p.locator('#text mark').first().evaluate(m => m.focus()); await p.keyboard.press('Enter'); await p.waitForFunction(n => document.querySelectorAll('#text mark').length === n, n - 1); }
+    for (let n = 5; n > 0; n--) { await p.locator('#text mark').first().evaluate(m => m.focus()); await p.keyboard.press('Enter'); assert.equal(await p.locator('#pen').innerText(), 'Remove highlight'); assert.equal((await marks(p)).length, n); await p.locator('#pen').click(); await p.waitForFunction(n => document.querySelectorAll('#text mark').length === n, n - 1); }
     assert.equal(await readFile(probe, name), start);
 });
 test('overlapping highlights join up', async () => {
@@ -67,4 +67,17 @@ test('older Readwise files and hostile files are shown safely', async () => {
     assert.deepEqual(seen, [], 'nothing contacts the website until asked');
     await p.goto(url()); await p.reload(); await p.locator('#list').waitFor();
     assert.ok(!(await p.locator('#rows').innerText()).includes('An old one')); await p.click('[data-tab=all]'); assert.ok((await p.locator('#rows').innerText()).includes('An old one'));
+});
+test('two reader tabs keep each other\'s marks', async () => {
+    await press('/plain'); await press('/cover');
+    const a = await read('Plain article.md'), b = await read('Cover picture.md');
+    await a.click('#done'); await a.locator('#list').waitFor(); await b.evaluate(() => scrollTo(0, 99)); await b.waitForTimeout(700); await b.click('#done'); await b.locator('#list').waitFor();
+    await b.click('[data-tab=read]'); const rows = await b.locator('#rows').innerText(); assert.ok(rows.includes('Plain article') && rows.includes('Cover picture'), rows);
+});
+test('the button opens the reader on a blank tab', async () => {
+    const newest = () => probe.evaluate(async () => (await chrome.tabs.query({})).sort((a, b) => a.id - b.id).at(-1).id);
+    const p = await context.newPage(); await pressTab({ id: await newest(), index: 0, url: 'chrome://newtab/' });
+    await p.waitForURL(/reader\.html/, { timeout: 6000 }); await p.locator('#list').waitFor();
+    // If Chrome doesn't say what the tab is, the reader opens beside it
+    await context.newPage(); const opened = context.waitForEvent('page'); await pressTab({ id: await newest(), index: 0 }); await (await opened).waitForURL(/reader\.html/, { timeout: 6000 });
 });

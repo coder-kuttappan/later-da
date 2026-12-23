@@ -1,5 +1,5 @@
 // The whole save, from stored page to files. Runs in the hidden page (offscreen.js) or on the save page.
-import { getArticle, putArticle, deleteArticle, allArticles, getSetting } from './db.js';
+import { getArticle, putArticle, deleteArticle, allArticles, getSetting, getPage, putPage, slimDown } from './db.js';
 import { extract } from './extract.js';
 import { collect } from './pictures.js';
 import { saveFiles } from './files.js';
@@ -21,7 +21,7 @@ async function mergeEarlier(record) {
     if (record.article.length < earlier.article.length * .6) return Object.assign(record, { shorter: true });
     const merged = { ...record, id: earlier.id, file: earlier.file, pictures: earlier.pictures, captured: earlier.captured };
     merged.article.tags = earlier.article.tags;
-    await putArticle(merged); await deleteArticle(record.id);
+    await putPage(earlier.id, await getPage(record.id)); await deleteArticle(record.id);
     return merged;
 }
 // Another save may have written this article already, so take the stored word on which file it's in
@@ -44,19 +44,24 @@ async function writeOut(record, folder, folderId, urls) {
 export const processArticle = (id, onProgress) => navigator.locks.request(`article-${id}`, () => work(id, onProgress));
 
 async function work(id, onProgress) {
+    await slimDown();
     let record = await getArticle(id);
     if (!record) return { state: 'missing' };
+    let fresh = false;
     if (!record.article) {
-        record.article = extract(record.page);
+        record.article = extract(await getPage(id));
         if (!record.article) { await deleteArticle(id); return { state: 'none' }; }
-        await putArticle(record);
-        record = await mergeEarlier(record);
+        fresh = true;
     }
+    // Until the file is written it counts as waiting, so closing Chrome early loses nothing.
+    // All in one go, so pressing the button twice can't make two of anything.
+    await navigator.locks.request('article-files', async () => {
+        if (fresh) record = await mergeEarlier(record);
+        await catchUp(record);
+        record.status = 'waiting'; await putArticle(record);
+    });
     const { title, author, published, source, removals, engine } = record.article;
     const result = { id: record.id, title, author, published, source, removed: removals.length, messy: engine === 'readability', shorter: !!record.shorter };
-    await catchUp(record);
-    // Until the file is written it counts as waiting, so closing Chrome early loses nothing
-    record.status = 'waiting'; await putArticle(record);
 
     const { folder, folderId } = await currentFolder();
     if (!folder) return { ...result, state: 'folder' };
@@ -93,6 +98,7 @@ export async function finishWaiting(except) {
 
 // The first version put every picture in one folder. Give those articles their own.
 export async function tidyOldPictures() {
+    await slimDown();
     const { folder, folderId } = await currentFolder();
     for (const { id } of await allArticles()) {
         await navigator.locks.request('article-files', async () => {

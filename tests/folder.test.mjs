@@ -12,6 +12,11 @@ test('saving twice updates the same file, and never touches one you changed', as
     assert.equal(await readFile(r.saver, 'Plain article.md'), 'my own notes');
     assert.deepEqual(await mdIn('one'), ['Plain article.md']);
 });
+test('pressing twice makes one file', async () => {
+    await press('/cover', 'twice'); await new Promise(r => setTimeout(r, 1500));
+    assert.deepEqual((await mdIn('one')).filter(n => n.startsWith('Cover')), ['Cover picture.md']);
+    assert.equal(await probe.evaluate(() => new Promise(ok => { const r = indexedDB.open('article-saver', 1); r.onsuccess = () => { const q = r.result.transaction('articles').objectStore('articles').getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.filter(a => a.article?.title === 'Cover picture').length); }; }; })), 1);
+});
 test('a file from somewhere else with the same name is left alone', async () => {
     await useFolder('two'); await writeFile('Plain article.md', 'from readwise', 'two');
     const r = await press('/plain');

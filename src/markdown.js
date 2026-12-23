@@ -128,5 +128,5 @@ export function fileName(title) {
     name = [...name].slice(0, 100).join('').trim();
     if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(name)) name += ' article'; // Windows won't accept these
     while (new TextEncoder().encode(name).length > 180) name = [...name].slice(0, -1).join('').trim();
-    return name || 'Untitled article';
+    return name.replace(/[.\s]+$/, '') || 'Untitled article';
 }

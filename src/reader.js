@@ -1,9 +1,9 @@
-import { getSetting, putSetting, getArticle, allArticles } from './db.js';
+import { getSetting, putSetting, changeSetting, getArticle } from './db.js';
 import { currentFolder, canUse, finishWaiting, tidyOldPictures } from './core.js';
 import { readText, write, hash } from './files.js';
 import { renderFile, readDetails, localPicture } from './render.js';
 import { addHighlight, removeHighlight, selectedPieces } from './highlight.js';
-import { onePage, refreshPhoneCopy } from './phone.js';
+import { onePage, refreshPhoneCopy, catchUpPhone } from './phone.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -12,8 +12,11 @@ const SITES = { origins: ['https://*/*', 'http://*/*'] };
 let folder, folderId, items = [], state = {}, tab = 'unread', open = null, urls = [], showRemote = false;
 
 const site = s => { try { return new URL(s).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const saveState = () => putSetting(`reading:${folderId}`, state);
-const stateOf = name => state[name] ||= {};
+// Changes only this article's entry, because another reader tab may have changed others
+async function remember(name, what) {
+    state[name] = { ...state[name], ...what };
+    await changeSetting(`reading:${folderId}`, all => ({ ...all, [name]: { ...all?.[name], ...what } }));
+}
 function message(title, text, ...buttons) {
     show('list', false); show('article', false); show('message');
     $('message-title').textContent = title; $('message-text').textContent = text;
@@ -24,20 +27,20 @@ function toast(text) { $('toast').textContent = text; show('toast'); clearTimeou
 
 // ---- The list
 async function loadList() {
-    const mine = new Set((await allArticles()).filter(r => r.file?.folderId === folderId).map(r => r.file.name));
+    state = await getSetting(`reading:${folderId}`) || {};
     const handles = [];
     for await (const [name, h] of folder.entries()) if (h.kind === 'file' && /\.md$/i.test(name) && !name.startsWith('.')) handles.push([name, h]);
-    items = []; let next = 0;
+    const found = []; let next = 0;
     await Promise.all(Array.from({ length: 16 }, async () => {
         while (next < handles.length) {
             const [name, h] = handles[next++];
             try {
                 const file = await h.getFile(), d = readDetails(await file.slice(0, 4000).text(), name);
-                items.push({ name, ...d, when: file.lastModified, minutes: Math.max(1, Math.round(file.size / 1400)), mine: mine.has(name) });
+                found.push({ name, ...d, when: file.lastModified, minutes: Math.max(1, Math.round(file.size / 1400)), mine: !!(d.captured && d.source) });
             } catch { /* moved while we were looking */ }
         }
     }));
-    items.sort((a, b) => (b.captured || '').localeCompare(a.captured || '') || b.when - a.when);
+    items = found.sort((a, b) => (b.captured || '').localeCompare(a.captured || '') || b.when - a.when);
 }
 const inTab = (i, t) => t === 'unread' ? i.mine && !state[i.name]?.read : t === 'read' ? !!state[i.name]?.read : true;
 function drawList() {
@@ -75,7 +78,7 @@ async function draw() {
     const text = $('text'); text.replaceChildren(...[...body.childNodes].map(n => document.importNode(n, true)));
     for (const a of text.querySelectorAll('a[href]')) if (!a.getAttribute('href').startsWith('#')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
     for (const t of text.querySelectorAll('table')) { const w = el('div', '', 'wide'); t.replaceWith(w); w.append(t); }
-    text.querySelectorAll('mark').forEach(m => { m.tabIndex = 0; m.title = 'Click to remove this highlight'; });
+    text.querySelectorAll('mark').forEach(m => { m.tabIndex = 0; });
     let away = 0;
     await Promise.all([...text.querySelectorAll('img')].map(async img => {
         if (img.dataset.local) {
@@ -100,28 +103,33 @@ async function change(make, refusal) {
         refreshPhoneCopy(open.name).catch(() => {});
     }).catch(e => { console.warn(e); toast(`That didn't save. Chrome said: ${e.message}`); });
 }
-let chosen = null;
+let chosen = null, unmarking = null;
+function placePen(r, label) {
+    $('pen').textContent = label; show('pen');
+    $('pen').style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - $('pen').offsetWidth / 2), innerWidth - $('pen').offsetWidth - 16)}px`;
+    $('pen').style.top = `${(r.bottom + 58 < innerHeight ? r.bottom + 10 : Math.max(8, r.top - 56)) + scrollY}px`;
+}
 function checkSelection() {
     const s = getSelection();
     if (!open || !s.rangeCount || s.isCollapsed || !$('text').contains(s.getRangeAt(0).commonAncestorContainer)) return show('pen', false);
     const range = s.getRangeAt(0); chosen = selectedPieces(range, $('text'));
     if (!chosen.pieces.length && !chosen.refused) return show('pen', false);
-    const r = range.getBoundingClientRect(); show('pen');
-    $('pen').style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - 60), innerWidth - 140)}px`;
-    $('pen').style.top = `${(r.bottom + 58 < innerHeight ? r.bottom + 10 : Math.max(8, r.top - 56)) + scrollY}px`;
+    unmarking = null; placePen(range.getBoundingClientRect(), 'Highlight');
 }
-document.addEventListener('mouseup', () => setTimeout(checkSelection));
+document.addEventListener('mouseup', e => { if (!e.target.closest?.('#pen, mark') || !getSelection().isCollapsed) setTimeout(checkSelection); });
 document.addEventListener('keyup', e => { if (e.shiftKey || e.key === 'Shift') checkSelection(); });
 $('pen').addEventListener('mousedown', e => e.preventDefault());
 const highlight = () => {
-    if (!chosen) return;
+    if (!chosen || unmarking) return;
     if (chosen.refused) { show('pen', false); return toast('Tables and code can\'t be highlighted yet.'); }
     const pieces = chosen.pieces; getSelection().removeAllRanges();
     return change(t => addHighlight(t, open.name, pieces), 'I couldn\'t match that bit to the file for certain, so I left it alone. Try a slightly different selection.');
 };
-$('pen').onclick = highlight;
+$('pen').onclick = () => unmarking ? unmark(unmarking) : highlight();
 document.addEventListener('keydown', e => { if (e.key === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('pen').classList.contains('hidden')) { e.preventDefault(); highlight(); } });
+function offerUnmark(m) { unmarking = m; placePen(m.getBoundingClientRect(), 'Remove highlight'); }
 function unmark(m) {
+    unmarking = null;
     const block = m.closest('[data-from]'); if (!block) return;
     const index = [...block.querySelectorAll('mark')].indexOf(m);
     change(t => removeHighlight(t, open.name, block, index), 'I couldn\'t find that highlight in the file for certain, so I left it alone.');
@@ -129,11 +137,11 @@ function unmark(m) {
 $('text').addEventListener('click', e => {
     const note = e.target.closest('a[href^="#"]');
     if (note) { e.preventDefault(); document.getElementById(decodeURIComponent(note.getAttribute('href').slice(1)))?.scrollIntoView({ block: 'center' }); return; }
-    const m = e.target.closest('mark'); if (m && getSelection().isCollapsed && !e.target.closest('a')) unmark(m);
+    const m = e.target.closest('mark'); if (m && getSelection().isCollapsed && !e.target.closest('a')) offerUnmark(m);
 });
-$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('mark')) unmark(e.target); });
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('mark')) { e.preventDefault(); offerUnmark(e.target); $('pen').focus(); } });
 
-$('done').onclick = async () => { const s = stateOf(open.name); s.read = !s.read; await saveState(); if (s.read) location.hash = ''; else { await draw(); toast('Back in To read.'); } };
+$('done').onclick = async () => { const read = !state[open.name]?.read; await remember(open.name, { read }); if (read) location.hash = ''; else { await draw(); toast('Back in To read.'); } };
 $('load-remote').onclick = async () => { showRemote = true; await draw(); };
 $('share').onclick = async () => {
     try {
@@ -142,7 +150,7 @@ $('share').onclick = async () => {
     } catch (e) { toast(`That didn't work. Chrome said: ${e.message}`); }
 };
 let scrollTimer;
-addEventListener('scroll', () => { if (!open) return; clearTimeout(scrollTimer); scrollTimer = setTimeout(() => { if (!open) return; stateOf(open.name).at = scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight); saveState(); }, 500); }, { passive: true });
+addEventListener('scroll', () => { if (!open) return; clearTimeout(scrollTimer); scrollTimer = setTimeout(() => { if (!open) return; remember(open.name, { at: scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight) }); }, 500); }, { passive: true });
 
 // ---- Text size
 const SIZES = [16, 18, 20, 22, 25, 28, 32, 38, 46];
@@ -182,6 +190,7 @@ async function route() {
     if (open) { clearTimeout(scrollTimer); open = null; show('pen', false); getSelection().removeAllRanges(); }
     const name = decodeURIComponent(location.hash.slice(1));
     if (name) return openArticle(name);
+    await loadList();
     show('message', false); show('article', false); show('list'); document.title = 'Article Saver'; drawList(); scrollTo(0, 0);
 }
 async function start() {
@@ -193,13 +202,21 @@ async function start() {
     }]);
     const params = new URLSearchParams(location.search);
     await finishWaiting(); await tidyOldPictures();
-    state = await getSetting(`reading:${folderId}`) || {};
+    const phone = await getSetting('phoneFolder');
+    if (phone && !sessionStorage.getItem('phone-later')) {
+        if (await phone.queryPermission({ mode: 'readwrite' }) === 'granted') await catchUpPhone();
+        else return message('And your phone copies', `Chrome also wants a yes for "${phone.name}", so copies can keep reaching your phone.`,
+            ['Allow phone copies', async () => { if (await phone.requestPermission({ mode: 'readwrite' }) === 'granted') await start(); }],
+            ['Not now', () => { sessionStorage.setItem('phone-later', 1); start(); }]);
+    }
     try { await loadList(); } catch (e) { return message('I can\'t find that folder', `"${folder.name}" may have been moved or deleted.`, ['Choose it again', () => { location.href = 'save.html?change=1'; }]); }
     if (params.has('problem')) toast('Chrome won\'t let me read that page. Its own pages, the Web Store and PDFs are off limits.');
     const record = params.has('id') && await getArticle(params.get('id'));
     history.replaceState(null, '', 'reader.html' + (record?.file ? `#${encodeURIComponent(record.file.name)}` : location.hash));
     await route();
 }
+// Something may have been saved while this tab was in the background
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && folder && !open && !$('list').classList.contains('hidden')) { await loadList().catch(() => {}); drawList(); } });
 addEventListener('hashchange', () => { if (folder && items) route(); });
 $('search').oninput = drawList;
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; drawList(); };
