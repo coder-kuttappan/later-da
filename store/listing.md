@@ -70,7 +70,7 @@ Built by Coder Kuttappan.
 
 **Data use:** Tick **Website content**. It's handled on the user's device to save the article, and is never sent to the developer. Read the dashboard's own wording for the other boxes. The extension also stores the address of each saved article, so tick **Web history** if its description covers that. Then confirm the three statements about not selling data, not using it for unrelated purposes, and not using it for credit decisions. All three are true.
 
-**Privacy policy address:** the public address of privacy.html, once it's online.
+**Privacy policy address:** https://coderkuttappan.com/later-da/privacy.html
 
 ## Distribution
 
