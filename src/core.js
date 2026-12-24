@@ -11,14 +11,23 @@ export async function canUse(folder) {
     return !!folder && await folder.queryPermission({ mode: 'readwrite' }) === 'granted';
 }
 
+// Every paragraph of the earlier copy, word for word, is in the new one
+function hasAll(now, before) {
+    const squash = s => s.replace(/\s+/g, '');
+    const parse = html => new DOMParser().parseFromString(html, 'text/html').body;
+    const have = squash(parse(now).textContent);
+    return [...parse(before).querySelectorAll('p, li')].filter(p => !p.querySelector('p, li')).map(p => squash(p.textContent)).every(t => t.length < 40 || have.includes(t));
+}
 // Saving the same article again updates its earlier record, so it can update its own file
 async function mergeEarlier(record) {
     // Some sites give different articles the same official address. A different headline means a different article.
     const plain = t => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
-    const earlier = (await allArticles()).find(r => r.id !== record.id && r.article?.source === record.article.source && plain(r.article.title) === plain(record.article.title));
-    if (!earlier) return record;
-    // A much shorter copy usually means a paywall or a half-loaded page. Keep both.
-    if (record.article.length < earlier.article.length * .6) return Object.assign(record, { shorter: true });
+    const same = (await allArticles()).filter(r => r.id !== record.id && r.article?.source === record.article.source && plain(r.article.title) === plain(record.article.title));
+    if (!same.length) return record;
+    // Only a copy that has every paragraph of an earlier one may replace it; of those, the fullest. Anything less usually
+    // means a paywall or a half-loaded page, so both are kept.
+    const earlier = same.filter(r => hasAll(record.article.content, r.article.content || '')).sort((a, b) => b.article.length - a.article.length)[0];
+    if (!earlier) return Object.assign(record, { shorter: true });
     const merged = { ...record, id: earlier.id, file: earlier.file, pictures: earlier.pictures, captured: earlier.captured };
     merged.article.tags = earlier.article.tags;
     await deleteArticle(record.id);
