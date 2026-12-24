@@ -22,6 +22,17 @@ function dodgeDefuddleBugs(doc) {
         const before = list.previousElementSibling;
         if (before?.tagName === 'P' && before.textContent.trim().length > 60) list.querySelector('li')?.append(LIST_END);
     }
+    // An embedded post (a tweet, an Instagram post) is dropped with its words, though the article quotes it. As a plain quote it stays.
+    for (const post of doc.querySelectorAll('blockquote.twitter-tweet, blockquote.instagram-media, blockquote.tiktok-embed, blockquote.bluesky-embed, blockquote.threads-embed, blockquote.mastodon-embed')) {
+        const said = [...post.querySelectorAll('p')];
+        if (!said.length) continue;
+        const quote = doc.createElement('blockquote');
+        quote.append(...said);
+        // Then who posted it, as plain words. Not the date or the link to the post: with either, the engine drops the whole quote again.
+        const date = [...post.querySelectorAll('a[href]')].at(-1), who = post.textContent.replace(date?.textContent || '', '').replace(/\s+/g, ' ').trim();
+        if (who) { const by = doc.createElement('p'); by.textContent = who; quote.append(by); }
+        post.replaceWith(quote);
+    }
     let n = 0;
     for (const img of doc.querySelectorAll('img[src*="author"]')) {
         const width = +img.dataset.saverWidth || +img.getAttribute('width') || 0;
