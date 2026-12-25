@@ -58,7 +58,7 @@
             if (s.outcome === 'kept') said.push('Your highlights and edits are safe.');
             else if (s.removed > 4 && !s.paywalled) said.push(`${s.removed} bits of junk left behind.`);
             if (s.outcome === 'taken') said.push(`Another file had that name, so this one is "${s.name}".`);
-            if (s.shorter) said.push('This copy is much shorter than your earlier one, so I kept both.');
+            if (s.shorter) said.push('This copy is missing parts of your earlier one, so I kept both.');
             if (s.messy) said.push('The page was a messy one, so have a quick look.');
             if (s.alsoSaved) said.push(`Also saved ${count(s.alsoSaved, 'article', 'articles')} that had been waiting.`);
             if (said.length) parts.push(el('p', said.join(' ')));
