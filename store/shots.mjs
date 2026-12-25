@@ -44,5 +44,4 @@ try {
     await select('reading stopped being a thing I did and became a thing that happened to me'); await r.click('#pen'); await r.locator('mark').waitFor(); await r.waitForTimeout(700);
     await select('that this one thing is worth your whole attention'); await r.locator('#pen').waitFor(); await r.evaluate(() => document.querySelector('mark').scrollIntoView({ block: 'start' })); await r.evaluate(() => scrollBy(0, -170)); await r.waitForTimeout(300); await r.screenshot({ path: `${out}/3-highlight.png` });
     const l = await c.newPage(); await l.goto(reader); await l.locator('#rows a').first().waitFor(); await l.screenshot({ path: `${out}/4-list.png` });
-    const d = await c.newPage(); await d.emulateMedia({ colorScheme: 'dark' }); await d.goto(`${reader}#${encodeURIComponent(`${T}.md`)}`); await d.locator('#text img').waitFor(); for (let i = 0; i < 3; i++) await d.click('#bigger'); await d.evaluate(() => { scrollTo(0, 0); }); await d.waitForTimeout(300); await d.screenshot({ path: `${out}/5-dark-large.png` });
 } finally { await c.close(); server.close(); await rm(profile, { recursive: true, force: true }); }

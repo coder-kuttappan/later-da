@@ -50,7 +50,9 @@ GOOD TO KNOW
 
 Built by Coder Kuttappan.
 
-**Pictures to upload (store/images):** store-icon-128.png, small-tile-440x280.png, then screenshots 1 to 5 in order.
+**Pictures to upload (store/images):** store-icon-128.png, small-tile-440x280.png, then screenshots 1 to 5 in order (5-files.jpg is a hand-taken picture of the saved folder; `shots.mjs` makes 1 to 4).
+
+**Homepage URL:** https://coderkuttappan.com · **Support URL:** https://coderkuttappan.com/later-da/support.html
 
 ## Privacy tab
 
@@ -74,7 +76,7 @@ Built by Coder Kuttappan.
 
 ## Distribution
 
-**Visibility:** Unlisted for the first round. **Price:** free. **Regions:** all.
+**Visibility:** Public. **Price:** free. **Regions:** all.
 
 ## Note to the reviewer (if there's a box for it)
 
