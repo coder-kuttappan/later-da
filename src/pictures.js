@@ -26,14 +26,19 @@ function cleanSvg(bytes) {
     // Rebuilt from the root, which drops any doctype and processing instructions
     return new TextEncoder().encode(new XMLSerializer().serializeToString(doc.documentElement));
 }
+// An address on this computer or the home network
+const homeV4 = ip => ip.split('.').every(n => +n <= 255) && /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
 // An article must not be able to point the extension at a router or another device at home
 function isPrivate(host) {
     const h = host.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
     if (h.includes(':')) return /^(::|f[cd]|fe[89ab])/.test(h);
-    if (/^\d+(\.\d+){3}$/.test(h)) return /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h);
+    if (/^\d+(\.\d+){3}$/.test(h)) return homeV4(h);
     return !h.includes('.') || /\.(local|localhost|internal|lan|home|arpa|test)$/.test(h) || h.endsWith('.ts.net')
         // Public names that lead straight back to whatever address is written in them, or to this computer
-        || /(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me)$/.test(h);
+        || /(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me)$/.test(h)
+        // and any other name with a home address written into it, with dots or dashes: 192.168.1.1.example.com, ip-10-0-0-1.example.net
+        || h.split('.').some((_, i, parts) => parts.slice(i, i + 4).length === 4 && parts.slice(i, i + 4).every(p => /^\d{1,3}$/.test(p)) && homeV4(parts.slice(i, i + 4).join('.')))
+        || [...h.matchAll(/(?<!\d)(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})(?!\d)/g)].some(m => homeV4(m.slice(1, 5).join('.')));
 }
 export function allowed(url, pageUrl) {
     const u = new URL(url);
