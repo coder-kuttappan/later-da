@@ -41,15 +41,17 @@
     // Publishers label paid articles for search engines. Subscribers get the label too, so it isn't proof on its own.
     const labelledPaid = [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /"isAccessibleForFree"\s*:\s*"?false/i.test(s.textContent))
         || !!document.querySelector('[itemprop="isAccessibleForFree"][content="false" i]');
-    const LOCKED = /(to (continue|keep) reading|(subscribe|sign in|log in|register|join)[^.]{0,30} to (read|continue|unlock)|already a (subscriber|member)\?|(for|exclusive to) (paid |paying )?(subscribers|members)( only)?\b|(subscriber|member)s?[- ](only|exclusive)|rest of this (article|story|post))/i;
+    const LOCKED = /(to (continue|keep) reading|(subscribe|sign in|log in|register|join|become)[^.]{0,30} to (read|continue|unlock)|already a (subscriber|member)\?|(for|exclusive to) (paid |paying |premium |plus )?(subscribers|members)( only)?\b|subscribe (now )?for (full|unlimited) access|(subscriber|member)s?[- ](only|exclusive)|rest of this (article|story|post))/i;
     const LOCKED_IF_PAID = /(read|get|unlock|access) (the )?(full|rest of|whole|entire|this) (article|story|post)/i;
     const OFFER = /(subscri|sign ?in|log ?in|membership|free trial|[$€£₹]\s?\d|(per|a|\/) ?(month|year)|create (a|your) (free )?account)/i;
     const longText = el => [...el.querySelectorAll('p')].filter(p => p.textContent.trim().length > 200).length;
-    function findOffers() {
+    // An offer to pay for access, not for a newsletter: used only when much of the article is hidden
+    const SELLS_ACCESS = text => /subscri|membership|premium|free trial/i.test(text) && /[$€£₹]\s?\d|(per|a|\/) ?(week|month|year|wk|mo|yr)\b|(full|unlimited) access/i.test(text) && !/newsletter|inbox|e-?mail/i.test(text);
+    function findOffers(matches) {
         const found = new Set();
         for (const el of document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,div,span,strong,button,a,legend')) {
             const text = el.textContent.trim();
-            if (text.length < 12 || text.length > 200 || !(LOCKED.test(text) || (labelledPaid && LOCKED_IF_PAID.test(text)))) continue;
+            if (text.length < 12 || text.length > 200 || !matches(text)) continue;
             if (el.closest('header, nav, footer, aside') || !seen(el)) continue;
             let box = el;
             while (box.parentElement && !/^(BODY|MAIN|ARTICLE)$/.test(box.parentElement.tagName) && box.parentElement.textContent.trim().length < 4000 && !longText(box.parentElement) && !box.parentElement.querySelector('h1')) box = box.parentElement;
@@ -57,10 +59,14 @@
         }
         return [...found].filter(b => ![...found].some(o => o !== b && o.contains(b)));
     }
-    const offers = findOffers();
+    let offers = findOffers(text => LOCKED.test(text) || (labelledPaid && LOCKED_IF_PAID.test(text)));
     const offerFrame = labelledPaid && [...document.querySelectorAll('iframe')].some(f => /piano\.io|tinypass|zephr|poool|paywall|checkout/i.test(f.src) && f.getBoundingClientRect().height > 150);
-    const hiddenText = labelledPaid ? [...document.querySelectorAll('article p, main p, [class*="article" i] p, [class*="paywall" i] p')].filter(p => !seen(p)).reduce((n, p) => n + p.textContent.trim().length, 0) : 0;
-    const paywalled = offers.length > 0 || offerFrame || hiddenText > 600;
+    // Article text the reader can't see. On a labelled page that alone means a paywall; on any other, only beside an offer to pay for access,
+    // so a folded-away section and a newsletter box don't count.
+    const hiddenText = [...document.querySelectorAll('article p, main p, [class*="article" i] p, [class*="paywall" i] p')].filter(p => !seen(p)).reduce((n, p) => n + p.textContent.trim().length, 0);
+    const selling = hiddenText > 600 && !labelledPaid && !offers.length ? findOffers(SELLS_ACCESS) : [];
+    offers = [...offers, ...selling];
+    const paywalled = offers.length > 0 || offerFrame || (hiddenText > 600 && labelledPaid);
 
     const live = document.documentElement;
     const copy = live.cloneNode(true);
