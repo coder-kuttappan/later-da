@@ -24,9 +24,9 @@ async function mergeEarlier(record) {
     const plain = t => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
     const same = (await allArticles()).filter(r => r.id !== record.id && r.article?.source === record.article.source && plain(r.article.title) === plain(record.article.title));
     if (!same.length) return record;
-    // Only a copy that has every paragraph of an earlier one may replace it; of those, the fullest. Anything less usually
+    // Only a copy that isn't much shorter and has every paragraph of an earlier one may replace it; of those, the fullest. Anything less usually
     // means a paywall or a half-loaded page, so both are kept.
-    const earlier = same.filter(r => hasAll(record.article.content, r.article.content || '')).sort((a, b) => b.article.length - a.article.length)[0];
+    const earlier = same.filter(r => record.article.length >= r.article.length * .6 && hasAll(record.article.content, r.article.content || '')).sort((a, b) => b.article.length - a.article.length)[0];
     if (!earlier) return Object.assign(record, { shorter: true });
     const merged = { ...record, id: earlier.id, file: earlier.file, pictures: earlier.pictures, captured: earlier.captured };
     merged.article.tags = earlier.article.tags;

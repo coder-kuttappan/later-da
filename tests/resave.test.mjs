@@ -29,3 +29,15 @@ test('a second save that is missing a paragraph keeps both copies, and says so',
         assert.deepEqual(await md(), ['Saved twice 2.md', 'Saved twice.md']);
     } finally { server.close(); }
 });
+
+test('short lines are not thrown away by a much shorter copy', async () => {
+    const lines = n => `<!doctype html><html><head><meta charset="utf-8"><title>Short lines</title><link rel="canonical" href="/short-lines"></head><body><article><h1>Short lines</h1>${Array.from({ length: n }, (_, i) => `<p>Short line number ${i + 1} of the poem.</p>`).join('')}</article></body></html>`;
+    const server = createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(lines(q.url === '/all' ? 20 : 7)); });
+    await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+        await save(base, '/all'); await save(base, '/half');
+        assert.ok((await readFile(probe, 'Short lines.md')).includes('number 20 '));
+        assert.deepEqual((await list(probe, '')).filter(n => n.startsWith('Short lines')), ['Short lines 2.md', 'Short lines.md']);
+    } finally { server.close(); }
+});

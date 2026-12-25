@@ -41,7 +41,9 @@
     // Publishers label paid articles for search engines. Subscribers get the label too, so it isn't proof on its own.
     const labelledPaid = [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /"isAccessibleForFree"\s*:\s*"?false/i.test(s.textContent))
         || !!document.querySelector('[itemprop="isAccessibleForFree"][content="false" i]');
-    const LOCKED = /(to (continue|keep) reading|(subscribe|sign in|log in|register|join|become)[^.]{0,30} to (read|continue|unlock)|already a (subscriber|member)\?|(for|exclusive to) (paid |paying |premium |plus )?(subscribers|members)( only)?\b|subscribe (now )?for (full|unlimited) access|(subscriber|member)s?[- ](only|exclusive)|rest of this (article|story|post))/i;
+    const LOCKED = /(to (continue|keep) reading|(subscribe|sign in|log in|register|join)[^.]{0,30} to (read|continue|unlock)|already a (subscriber|member)\?|(for|exclusive to) (paid |paying )?(subscribers|members)( only)?\b|(subscriber|member)s?[- ](only|exclusive)|rest of this (article|story|post))/i;
+    // Wording that ordinary articles use too ("for Plus subscribers"), so it counts only where something else already points to a paywall
+    const LOCKED_MORE = /(become[^.]{0,30} to (read|continue|unlock)|(for|exclusive to) (premium|plus) (subscribers|members)( only)?\b|subscribe (now )?for (full|unlimited) access)/i;
     const LOCKED_IF_PAID = /(read|get|unlock|access) (the )?(full|rest of|whole|entire|this) (article|story|post)/i;
     const OFFER = /(subscri|sign ?in|log ?in|membership|free trial|[$€£₹]\s?\d|(per|a|\/) ?(month|year)|create (a|your) (free )?account)/i;
     const longText = el => [...el.querySelectorAll('p')].filter(p => p.textContent.trim().length > 200).length;
@@ -59,11 +61,11 @@
         }
         return [...found].filter(b => ![...found].some(o => o !== b && o.contains(b)));
     }
-    let offers = findOffers(text => LOCKED.test(text) || (labelledPaid && LOCKED_IF_PAID.test(text)));
-    const offerFrame = labelledPaid && [...document.querySelectorAll('iframe')].some(f => /piano\.io|tinypass|zephr|poool|paywall|checkout/i.test(f.src) && f.getBoundingClientRect().height > 150);
     // Article text the reader can't see. On a labelled page that alone means a paywall; on any other, only beside an offer to pay for access,
     // so a folded-away section and a newsletter box don't count.
     const hiddenText = [...document.querySelectorAll('article p, main p, [class*="article" i] p, [class*="paywall" i] p')].filter(p => !seen(p)).reduce((n, p) => n + p.textContent.trim().length, 0);
+    let offers = findOffers(text => LOCKED.test(text) || (labelledPaid && LOCKED_IF_PAID.test(text)) || ((labelledPaid || hiddenText > 600) && LOCKED_MORE.test(text)));
+    const offerFrame = labelledPaid && [...document.querySelectorAll('iframe')].some(f => /piano\.io|tinypass|zephr|poool|paywall|checkout/i.test(f.src) && f.getBoundingClientRect().height > 150);
     const selling = hiddenText > 600 && !labelledPaid && !offers.length ? findOffers(SELLS_ACCESS) : [];
     offers = [...offers, ...selling];
     const paywalled = offers.length > 0 || offerFrame || (hiddenText > 600 && labelledPaid);
