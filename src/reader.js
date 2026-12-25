@@ -143,7 +143,12 @@ async function removeBlocks(blocks) {
             return { ...p, id: crypto.randomUUID(), batch, pictures: Object.fromEntries(used.filter(u => open.pictures?.[u]).map(u => [u, open.pictures[u]])) };
         });
         return result.text;
-    }, 'I couldn\'t take that out, so I left it alone.', async () => { open.removed = [...open.removed, ...taken]; await putSetting(removedKey(), open.removed); });
+    }, 'I couldn\'t take that out, so I left it alone.', async () => { open.removed = [...open.removed, ...taken]; }, async () => {
+        // The deleted part is kept before the file loses it, so Chrome closing or storage failing midway can't lose it for good
+        const was = open.removed;
+        await putSetting(removedKey(), [...was, ...taken]);
+        return () => putSetting(removedKey(), was);
+    });
     if (done) toast('Deleted.', 'Undo', () => bringBack(taken.map(p => p.id)));
 }
 async function bringBack(ids) {
@@ -155,7 +160,8 @@ async function bringBack(ids) {
     }, 'I couldn\'t put that back.', async () => { open.removed = open.removed.filter(p => !ids.includes(p.id)); await putSetting(removedKey(), open.removed); });
 }
 
-async function change(make, refusal, after) {
+// first: run before the file is written; what it returns is run if the file isn't written after all
+async function change(make, refusal, after, first) {
     hidePen();
     const keep = scrollY; let done = false;
     await navigator.locks.request('article-files', async () => {
@@ -165,8 +171,10 @@ async function change(make, refusal, after) {
         if (now?.raw !== open.raw) { if (!now) return toast('That file has gone from the folder.'); Object.assign(open, now); await draw(); scrollTo(0, keep); return toast('This file was changed somewhere else, so I\'ve loaded the new version. Try again.'); }
         const next = make(open.text);
         if (!next) return toast(refusal);
-        const written = await writeArticle(folder, open.name, open, next);
-        if (!written) return toast('This web page was changed outside Later, da, so I left it alone.');
+        const undo = await first?.();
+        let written;
+        try { written = await writeArticle(folder, open.name, open, next); } catch (e) { await undo?.(); throw e; }
+        if (!written) { await undo?.(); return toast('This web page was changed outside Later, da, so I left it alone.'); }
         Object.assign(open, written);
         await after?.(); await draw(); scrollTo(0, keep);
         done = true;
