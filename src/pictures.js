@@ -31,7 +31,9 @@ function isPrivate(host) {
     const h = host.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
     if (h.includes(':')) return /^(::|f[cd]|fe[89ab])/.test(h);
     if (/^\d+(\.\d+){3}$/.test(h)) return /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h);
-    return !h.includes('.') || /\.(local|localhost|internal|lan|home|arpa|test)$/.test(h) || h.endsWith('.ts.net');
+    return !h.includes('.') || /\.(local|localhost|internal|lan|home|arpa|test)$/.test(h) || h.endsWith('.ts.net')
+        // Public names that lead straight back to whatever address is written in them, or to this computer
+        || /(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me)$/.test(h);
 }
 export function allowed(url, pageUrl) {
     const u = new URL(url);
