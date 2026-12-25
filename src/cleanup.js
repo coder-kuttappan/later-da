@@ -41,16 +41,29 @@ export function removeLines(text, ranges, earlier = []) {
 // The line a piece goes back in front of
 export function placeOf(text, piece) {
     const lines = text.split('\n');
-    const nearest = anchor => lines.map((l, i) => plain(l) === plain(anchor) ? i : -1).filter(i => i >= 0).sort((a, b) => Math.abs(a - piece.at) - Math.abs(b - piece.at))[0];
-    for (const [n, anchor] of piece.before.entries()) {
-        const i = nearest(anchor);
-        if (i === undefined) continue;
+    const filled = lines.map((l, i) => i).filter(i => !blank(lines[i]));
+    // How many remembered neighbours sit around a spot, in order. Some of them may be out too, so gaps are allowed.
+    const common = (want, have) => {
+        let row = Array(have.length + 1).fill(0);
+        for (const w of want) { const next = [0]; have.forEach((h, j) => next.push(plain(w) === plain(lines[h]) ? row[j] + 1 : Math.max(row[j + 1], next[j]))); row = next; }
+        return row[have.length];
+    };
+    const fit = at => common(piece.before, filled.filter(i => i < at).slice(-AROUND - 2).reverse()) + common(piece.after, filled.filter(i => i >= at).slice(0, AROUND + 2));
+    // Every spot a neighbour points to. A line like "---" can appear many times, but the lines around the right spot can't.
+    const spots = new Set();
+    for (const [n, anchor] of piece.before.entries()) lines.forEach((l, i) => {
+        if (plain(l) !== plain(anchor)) return;
+        // The nearest neighbour knows the gap after it. Past a missing one, any spot in the gap will do; nearness decides.
         let at = i + 1;
-        for (let gap = n ? Infinity : piece.gap; gap > 0 && at < lines.length && blank(lines[at]); gap--) at++;
-        return at;
-    }
-    for (const anchor of piece.after) { const i = nearest(anchor); if (i !== undefined) return i; }
-    return lines.length;
+        if (!n) for (let gap = piece.gap; gap > 0 && at < lines.length && blank(lines[at]); gap--) at++;
+        spots.add(at);
+        if (n) while (at < lines.length && blank(lines[at])) spots.add(++at);
+    });
+    for (const anchor of piece.after) lines.forEach((l, i) => { if (plain(l) === plain(anchor)) spots.add(i); });
+    // Then the spot with the same gap above it as before, then the nearest
+    const gapMiss = at => { let q = at - 1; while (q >= 0 && blank(lines[q])) q--; return Math.abs(at - q - 1 - piece.gap); };
+    const best = [...spots].map(at => ({ at, fit: fit(at), miss: gapMiss(at) })).sort((a, b) => b.fit - a.fit || a.miss - b.miss || Math.abs(a.at - piece.at) - Math.abs(b.at - piece.at))[0];
+    return best ? best.at : lines.length;
 }
 export function restore(text, piece) {
     const lines = text.split('\n');

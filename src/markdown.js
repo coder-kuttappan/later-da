@@ -3,15 +3,19 @@ import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 
 const LANGS = new Set(('applescript asm awk bash bat c clojure cmake console cpp cs csharp css csv dart diff docker dockerfile elixir elm erlang fish fortran go gradle graphql '
-    + 'groovy haskell hcl html http ini java javascript js json json5 jsonc jsx julia kotlin kt latex less lisp lua makefile markdown matlab md mermaid nginx nim nix '
+    + 'groovy haskell hcl html http ini java javascript js json json5 jsonc jsx julia kotlin kt latex less lisp lua makefile markdown matlab md nginx nim nix '
     + 'objectivec ocaml perl php plaintext powershell prolog protobuf ps1 py python r rb regex rs ruby rust sass scala scheme scss sh shell solidity sql svelte swift '
     + 'terraform tex text toml ts tsx txt typescript vb verilog vhdl vim vue wasm xml yaml yml zig zsh').split(' '));
+// Not mermaid: Obsidian draws those, links and all, so a page's diagram stays plain code.
 // Some Obsidian plugins run commands found in a note. An invisible space stops them recognising one in saved code.
 const defuse = code => code.replace(/<%/g, '<\u200b%');
 
+// Commands that make a formula a link, a style or a loader in renderers like MathJax. Each goes with its first argument; what it shows stays.
+const RISKY = /\\(href|url|class|cssId|style|data|require|unicode|mmlToken)(?![a-zA-Z])\s*(\[[^\]]*\]\s*)?(\{(?:[^{}]|\{[^{}]*\})*\})?(\s*\[[^\]]*\])?/g;
+const unrisky = tex => { for (let was; was !== tex;) { was = tex; tex = tex.replace(RISKY, ''); } return tex; };
 // A formula goes into the note as it is, and the page wrote it. So it's kept to one line, with nothing that could
 // end the maths early or start a code block, a template, a picture or a tag.
-const safeTex = tex => tex.replace(/(?<!\\)%.*$/gm, '').replace(/\s+/g, ' ').replace(/`/g, "'").replace(/~{3,}/g, '~')
+const safeTex = tex => unrisky(tex).replace(/(?<!\\)%.*$/gm, '').replace(/\s+/g, ' ').replace(/`/g, "'").replace(/~{3,}/g, '~')
     .replace(/\\*\$/g, '\\$').replace(/</g, '\\lt{}').replace(/!\[/g, '! [').replace(/[\\\s]+$/, '').trim();
 
 const pct = c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
