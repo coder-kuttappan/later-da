@@ -1,4 +1,4 @@
-// Draws the small tile (440x280) for the store. Google's advice: little or no text, strong colour, readable at half size.
+// Draws the small tile (440x280) and the marquee (1400x560) for the store. Google's advice: little or no text, strong colour, readable at half size.
 // Usage: node store/tiles.mjs [output folder]
 import { chromium } from 'playwright-core';
 import { readFile, readdir } from 'node:fs/promises';
@@ -29,11 +29,21 @@ const tiles = {
     // The name finishes the sentence, and the picture shows where the article goes
     'small-tile-440x280': svg(`${line('SAVE IT NOW.', 26, 62, 29)}${line('READ IT', 26, 126, 50)}${line('LATER,', 26, 178, 50)}${line('DA', 26, 230, 50, R)}${filing(254, 146, 150, 106, 118, 58)}`),
 };
+// The marquee: the same words and folder, with the messy web page the article came from
+const box = (x, y, w, h, fill, inner = '') => `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" fill="${fill}" stroke="${K}" stroke-width="5"/>${inner}</g>`;
+const ad = (x, y, w, h) => box(x, y, w, h, '#e63a2e', `<text x="${w / 2}" y="${h / 2 + 13}" font-size="38" font-family="A" font-weight="800" fill="#fff" text-anchor="middle">AD</text>`);
+const web = `<rect x="640" y="96" width="330" height="368" fill="#e4e0d6" stroke="${K}" stroke-width="7"/><path d="M640 96h330v38H640z" fill="${K}"/><g fill="${Y}"><circle cx="661" cy="115" r="6"/><circle cx="681" cy="115" r="6"/><circle cx="701" cy="115" r="6"/></g>
+    ${ad(660, 152, 290, 54)}<rect x="660" y="224" width="186" height="160" fill="none" stroke="${K}" stroke-width="4" stroke-dasharray="11 8"/>${ad(864, 224, 86, 74)}${ad(864, 312, 86, 72)}
+    ${box(622, 402, 366, 82, '#1d3b8b', `<rect x="20" y="20" width="190" height="13" fill="#fff"/><rect x="20" y="45" width="130" height="18" fill="${Y}"/><path d="M320 28l24 24M344 28l-24 24" stroke="#fff" stroke-width="7"/>`)}`;
+const wide = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" style="display:block"><defs><pattern id="w" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="3" fill="${K}" opacity=".13"/></pattern></defs><rect width="1400" height="560" fill="${Y}"/><rect width="1400" height="560" fill="url(#w)"/>
+    ${line('SAVE IT NOW.', 70, 140, 62)}${line('READ IT', 70, 262, 112)}${line('LATER,', 70, 374, 112)}${line('DA', 70, 486, 112, R)}<g transform="translate(-32 0)">${web}
+    <path d="M996 262h34v-24l44 42-44 42v-24h-34z" fill="${K}"/>
+    <g transform="translate(1096 0) scale(1.72)">${filing(12, 176, 136, 108, 134, 58)}</g></g><rect x="8" y="8" width="1384" height="544" fill="none" stroke="${K}" stroke-width="16"/></svg>`;
 const b = await chromium.launch({ executablePath });
 try {
     const css = `<style>*{margin:0}@font-face{font-family:A;src:url(data:font/woff2;base64,${font});font-weight:400 800;font-stretch:75% 125%}</style>`;
-    for (const [name, html] of Object.entries(tiles)) {
-        const p = await b.newPage({ viewport: { width: 440, height: 280 } });
+    for (const [name, html, width, height] of [...Object.entries(tiles).map(t => [...t, 440, 280]), ['marquee-1400x560', wide, 1400, 560]]) {
+        const p = await b.newPage({ viewport: { width, height } });
         await p.setContent(css + html); await p.evaluate(() => document.fonts.ready);
         await p.screenshot({ path: `${out}/${name}.png` }); await p.close();
     }

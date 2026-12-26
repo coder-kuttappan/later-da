@@ -50,7 +50,7 @@ GOOD TO KNOW
 
 Built by Coder Kuttappan.
 
-**Pictures to upload (store/images):** store-icon-128.png, small-tile-440x280.png, then screenshots 1 to 5 in order (5-files.jpg is a hand-taken picture of the saved folder; `shots.mjs` makes 1 to 4).
+**Pictures to upload (store/images):** store-icon-128.png, small-tile-440x280.png, marquee-1400x560.png (optional; `tiles.mjs` draws both), then screenshots 1 to 5 in order (5-files.jpg is a hand-taken picture of the saved folder; `shots.mjs` makes 1 to 4).
 
 **Homepage URL:** https://coderkuttappan.com · **Support URL:** https://coderkuttappan.com/later-da/support.html
 
