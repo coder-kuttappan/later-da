@@ -1,4 +1,4 @@
-// Makes the store pictures from the real extension and invented articles. Needs "npm run build -- --test" first.
+// The small tile comes from tiles.mjs. Makes the other store pictures from the real extension and invented articles. Needs "npm run build -- --test" first.
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -25,7 +25,6 @@ try {
     house = await still(scene, 1200, 620);
     const font = (await readFile(`${root}/src/fonts/anek-latin.woff2`)).toString('base64'), face = `@font-face{font-family:A;src:url(data:font/woff2;base64,${font});font-weight:400 800;font-stretch:75% 125%}`;
     await still(`<img src="${await uri('favicon.svg')}" style="width:96px;height:96px;margin:16px;display:block">`, 128, 128, `${out}/store-icon-128.png`);
-    await still(`<main><h1>LATER, <i>DA</i></h1><p>Keeps the article.<br>Loses everything around it.</p><img src="${await uri('kuttappan.jpg')}"></main>`, 440, 280, `${out}/small-tile-440x280.png`, `${face}main{width:440px;height:280px;background:#ffd400 radial-gradient(rgba(21,21,21,.13) 1.5px,transparent 1.7px) 0 0/10px 10px;border:8px solid #151515;padding:26px 24px;font-family:A;color:#151515;position:relative}h1{font:800 45px/1 A;font-stretch:125%;letter-spacing:-.02em}i{font-style:normal;color:#b01d17;display:block}p{font:700 19px/1.25 A;position:absolute;left:24px;bottom:24px}img{position:absolute;right:22px;bottom:22px;width:104px;height:104px;border:4px solid #151515}`);
     const { key } = JSON.parse(await readFile(`${ext}/manifest.json`)); const id = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32).replace(/./g, x => String.fromCharCode(97 + parseInt(x, 16)));
     const reader = `chrome-extension://${id}/reader.html`, p = await c.newPage();
     for (let i = 0; i < 30; i++) try { await p.goto(`chrome-extension://${id}/offscreen.html`); break; } catch { await p.waitForTimeout(250); }
