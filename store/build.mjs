@@ -1,4 +1,4 @@
-// Makes the file to upload: store/later-da-<version>.zip. Same code as dist, plus licences, minus the development "key".
+// Makes the file to upload: store/later-da-<version>.zip. Same code as dist, plus the licences (its own and the libraries'), minus the development "key".
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -25,6 +25,7 @@ for (const dir of names) {
 }
 text += `\n${'='.repeat(70)}\nAnek Latin font (OFL-1.1)\n\n${(await readFile('licences/Anek-Latin-OFL.txt', 'utf8')).trim()}\n`;
 await writeFile(join(out, 'THIRD-PARTY.txt'), text);
+await cp('LICENSE', join(out, 'LICENSE.txt'));
 const zip = `${process.cwd()}/store/later-da-${manifest.version}.zip`;
 if (existsSync(zip)) await rm(zip);
 execFileSync('zip', ['-qrX', zip, '.', '-x', '.DS_Store'], { cwd: out });
